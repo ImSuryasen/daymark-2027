@@ -1,0 +1,424 @@
+import { useState } from 'react'
+import { Search, Trash2 } from 'lucide-react'
+import {
+  areas,
+  entry,
+  options,
+  periods,
+  shift,
+  stages,
+  uid,
+  units,
+  type Entry,
+  type Draft,
+  type Kind,
+} from './model'
+import { explain, lookup } from './storage'
+
+export function Editor({
+  draft,
+  rows,
+  commit,
+  remove,
+  live,
+  busy,
+}: {
+  draft: Draft
+  rows: Entry[]
+  commit: (records: Entry[]) => void
+  remove: (id: string) => void
+  live: boolean
+  busy: boolean
+}) {
+  const [r, set] = useState(draft)
+  const [repeat, setRepeat] = useState(1)
+  const [interval, setInterval] = useState(7)
+  const [error, report] = useState('')
+  const [foods, show] = useState<Awaited<ReturnType<typeof lookup>>>([])
+  const [per100, setCalories] = useState<number>()
+  const [loading, wait] = useState(false)
+  const patch = (values: Partial<Draft>) => set({ ...r, ...values })
+  const kind = r.kind
+  const task = ['Task', 'Assignment', 'Exam'].includes(kind)
+  const unit = units[kind]
+  const choices =
+    kind === 'Idea'
+      ? stages
+      : kind === 'Budget'
+        ? ['Income', 'Living', 'Reserve', 'SIP', 'Travel', 'Family', 'Business', 'Wedding', 'Buffer']
+        : Array.from(
+            new Set(
+              rows
+                .filter((e) => e.kind === kind && e.area === r.area && e.category)
+                .map((e) => e.category),
+            ),
+          )
+  const search = async () => {
+    wait(true)
+    report('')
+    try {
+      const results = await lookup(r.title)
+      show(results)
+      if (!results.length) report('No USDA match. Try an ingredient or enter calories manually.')
+    } catch (e) {
+      report(explain(e))
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <form
+      className="form"
+      onSubmit={(e) => {
+        e.preventDefault()
+        try {
+          const list = Array.from({ length: kind === 'Task' ? repeat : 1 }, (_, i) =>
+            entry({
+              ...r,
+              id: r.id ?? uid(),
+              date: shift(r.date, i * interval),
+              dirty: kind === 'Task',
+              period: kind === 'Plan' || kind === 'Review' ? (r.period ?? 'Day') : undefined,
+            }),
+          )
+          commit(list)
+        } catch (e) {
+          report(explain(e))
+        }
+      }}
+    >
+      <label>
+        Area
+        <select
+          disabled={!!r.id}
+          value={r.area}
+          onChange={(e) => {
+            const area = areas[e.target.selectedIndex]!
+            set(
+              options(area).includes(kind)
+                ? { ...r, area, project: undefined }
+                : { area, kind: 'Task', title: r.title, date: r.date },
+            )
+          }}
+        >
+          {areas.map((a) => (
+            <option key={a}>{a}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Entry type
+        <select
+          disabled={!!r.id}
+          value={kind}
+          onChange={(e) =>
+            set({
+              area: r.area,
+              project: e.target.value === 'Idea' ? undefined : r.project,
+              kind: e.target.value as Kind,
+              title: r.title,
+              date: r.date,
+            })
+          }
+        >
+          {options(r.area).map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </select>
+      </label>
+      {r.area === 'Business' && kind !== 'Idea' && (
+        <label className="full">
+          Business idea
+          <select
+            value={r.project ?? ''}
+            onChange={(e) => patch({ project: e.target.value || undefined })}
+          >
+            <option value="">General</option>
+            {rows
+              .filter((e) => e.kind === 'Idea')
+              .map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.title}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
+      <label className="full">
+        {kind === 'Meal' ? 'Food or ingredient' : 'Title'}
+        <input
+          autoFocus
+          required
+          maxLength={300}
+          value={r.title}
+          onChange={(e) => patch({ title: e.target.value })}
+        />
+      </label>
+      {kind === 'Meal' && (
+        <>
+          <div className="full">
+            <button
+              className="secondary"
+              type="button"
+              disabled={loading || !r.title.trim() || !live}
+              onClick={search}
+            >
+              <Search size={16} /> {loading ? 'Looking up…' : 'Find food in USDA'}
+            </button>
+            <p>
+              {live
+                ? 'Lookup sends the food name only. Log ingredients individually; estimates vary by preparation.'
+                : 'Sign in for online lookup. You can enter calories manually.'}
+            </p>
+            {foods.map((f) => (
+              <button
+                key={f.fdcId}
+                className="food"
+                type="button"
+                onClick={() => {
+                  setCalories(f.kcal)
+                  show([])
+                  patch({
+                    title: f.name,
+                    grams: r.grams ?? 100,
+                    amount: Math.round((f.kcal * (r.grams ?? 100)) / 100),
+                    source: `USDA FDC ${f.fdcId} · ${f.kcal} kcal / 100 g`,
+                  })
+                }}
+              >
+                {f.name} · {f.kcal} kcal / 100 g
+              </button>
+            ))}
+            {r.source && <small>{r.source} · editable estimate</small>}
+          </div>
+          <label>
+            Serving (grams)
+            <input
+              type="number"
+              min="0.1"
+              step="any"
+              value={r.grams ?? ''}
+              onChange={(e) => {
+                const grams = Number(e.target.value)
+                const rate = per100 ?? (r.grams ? ((r.amount ?? 0) * 100) / r.grams : undefined)
+                patch({
+                  grams,
+                  amount: rate === undefined ? r.amount : Math.round((grams * rate) / 100),
+                })
+              }}
+            />
+          </label>
+        </>
+      )}
+      {unit && (
+        <label>
+          {kind === 'Goal' ? 'Current progress' : kind === 'Review' ? 'Rating (1–5)' : `Value (${unit})`}
+          <input
+            type="number"
+            step="any"
+            min={
+              ['Saving', 'Reserve', 'Account', 'Metric'].includes(kind)
+                ? undefined
+                : kind === 'Review'
+                  ? 1
+                  : 0
+            }
+            max={kind === 'Review' ? 5 : undefined}
+            required
+            value={r.amount ?? ''}
+            onChange={(e) =>
+              patch({ amount: e.target.value === '' ? undefined : Number(e.target.value) })
+            }
+          />
+        </label>
+      )}
+      {['Goal', 'Holding'].includes(kind) && (
+        <label>
+          {kind === 'Goal' ? 'Target' : 'Market value (₹, optional)'}
+          <input
+            type="number"
+            min="0"
+            step="any"
+            required={kind === 'Goal'}
+            value={r.target ?? ''}
+            onChange={(e) =>
+              patch({ target: e.target.value === '' ? undefined : Number(e.target.value) })
+            }
+          />
+        </label>
+      )}
+      <label>
+        {task || kind === 'Goal' || kind === 'Card' ? 'Due date' : kind === 'Habit' ? 'Starts' : 'Date'}
+        <input type="date" required value={r.date} onChange={(e) => patch({ date: e.target.value })} />
+      </label>
+      {(task || kind === 'Habit') && (
+        <label>
+          Time (IST)
+          <input
+            type="time"
+            value={r.time ?? ''}
+            onChange={(e) => patch({ time: e.target.value || undefined })}
+          />
+        </label>
+      )}
+      {kind === 'Habit' && (
+        <>
+          <label>
+            Ends (optional)
+            <input
+              type="date"
+              min={r.date}
+              value={r.end ?? ''}
+              onChange={(e) => patch({ end: e.target.value || undefined })}
+            />
+          </label>
+          <div className="full inline days">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((name, i) => (
+              <button
+                type="button"
+                key={i}
+                aria-pressed={r.days?.includes(i) ?? false}
+                onClick={() =>
+                  patch({
+                    days: r.days?.includes(i) ? r.days.filter((n) => n !== i) : [...(r.days ?? []), i],
+                  })
+                }
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {(kind === 'Plan' || kind === 'Review') && (
+        <label>
+          Period
+          <select
+            value={r.period ?? 'Day'}
+            onChange={(e) => patch({ period: periods[e.target.selectedIndex] })}
+          >
+            {periods.map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label>
+        {kind === 'Idea'
+          ? 'Stage'
+          : kind === 'Goal' || kind === 'Metric'
+            ? 'Unit or category'
+            : 'Category'}
+        <input
+          list="categories"
+          value={r.category ?? ''}
+          onChange={(e) => patch({ category: e.target.value })}
+        />
+        <datalist id="categories">
+          {choices.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </datalist>
+      </label>
+      {(task || kind === 'Goal') && (
+        <label>
+          Priority
+          <select
+            value={r.priority ?? 'Normal'}
+            onChange={(e) => patch({ priority: e.target.value as Entry['priority'] })}
+          >
+            <option>High</option>
+            <option>Normal</option>
+            <option>Low</option>
+          </select>
+        </label>
+      )}
+      {kind === 'Task' && !r.id && (
+        <>
+          <label>
+            Occurrences
+            <input
+              type="number"
+              required
+              min="1"
+              max="365"
+              value={repeat}
+              onChange={(e) => setRepeat(Number(e.target.value))}
+            />
+          </label>
+          {repeat > 1 && (
+            <label>
+              Repeat
+              <select value={interval} onChange={(e) => setInterval(Number(e.target.value))}>
+                <option value={1}>Daily</option>
+                <option value={7}>Weekly</option>
+              </select>
+            </label>
+          )}
+        </>
+      )}
+      {kind === 'Budget' && (
+        <p className="full">
+          Monthly allocations apply throughout the year. Use Income for the monthly pay line and Reserve
+          for the priority transfer.
+        </p>
+      )}
+      {kind === 'Reserve' && (
+        <p className="full">
+          Enter an opening balance or transfer, negative for withdrawals. This is not an expense.
+        </p>
+      )}
+      <label className="full">
+        Notes
+        <textarea
+          rows={4}
+          maxLength={12000}
+          value={r.notes ?? ''}
+          onChange={(e) => patch({ notes: e.target.value })}
+        />
+      </label>
+      {task && (
+        <label className="inline">
+          <input
+            type="checkbox"
+            checked={r.done ?? false}
+            onChange={(e) => patch({ done: e.target.checked })}
+          />
+          Completed
+        </label>
+      )}
+      {kind === 'Goal' && (
+        <label className="inline">
+          <input
+            type="checkbox"
+            checked={r.archived ?? false}
+            onChange={(e) => patch({ archived: e.target.checked })}
+          />
+          Archived
+        </label>
+      )}
+      {r.remote && (
+        <button
+          type="button"
+          className="link"
+          onClick={() => patch({ remote: undefined, synced: undefined })}
+        >
+          Unlink from To Do
+        </button>
+      )}
+      {error && <p className="error full">{error}</p>}
+      <div className="row full">
+        {r.id ? (
+          <button type="button" className="danger" disabled={busy} onClick={() => remove(r.id!)}>
+            <Trash2 size={16} /> Delete
+          </button>
+        ) : (
+          <span />
+        )}
+        <button className="primary" disabled={busy}>
+          {busy ? 'Saving…' : r.id ? 'Save changes' : 'Add entry'}
+        </button>
+      </div>
+    </form>
+  )
+}

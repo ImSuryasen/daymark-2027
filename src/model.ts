@@ -1,0 +1,253 @@
+import { z } from 'zod'
+
+export const areas = ['Finance', 'Business', 'Health', 'Professional', 'Academic'] as const
+export type Area = (typeof areas)[number]
+export const periods = ['Day', 'Week', 'Month', 'Year'] as const
+export type Period = (typeof periods)[number]
+const common = ['Task', 'Goal', 'Habit', 'Plan', 'Review', 'Metric', 'Note'] as const
+export const kinds = {
+  Finance: [
+    'Reserve',
+    'Income',
+    'Expense',
+    'Settlement',
+    'Investment',
+    'Saving',
+    'Budget',
+    'Holding',
+    'Account',
+    'Card',
+  ],
+  Business: ['Idea', 'Interview', 'Prototype', 'Pilot', 'Customer', 'Revenue', 'Cost'],
+  Health: ['Meal', 'Weight', 'Steps', 'Sleep', 'Workout'],
+  Professional: ['Practice', 'Project', 'Application', 'Networking', 'Publication'],
+  Academic: ['Study', 'Course', 'Assignment', 'Exam', 'Project'],
+} as const
+const kind = z.enum([
+  ...common,
+  ...kinds.Finance,
+  ...kinds.Business,
+  ...kinds.Health,
+  ...kinds.Professional,
+  ...kinds.Academic,
+])
+export type Kind = z.infer<typeof kind>
+export const options = (area: Area): readonly Kind[] => [...common, ...kinds[area]]
+export const stages = [
+  'Discovery',
+  'Validation',
+  'Prototype',
+  'Execution',
+  'Pilot',
+  'Adoption',
+  'Maintenance',
+  'Review',
+]
+export const units: Partial<Record<Kind, string>> = {
+  Income: '₹',
+  Expense: '₹',
+  Settlement: '₹',
+  Reserve: '₹',
+  Saving: '₹',
+  Investment: '₹',
+  Budget: '₹/month',
+  Holding: '₹ cost',
+  Account: '₹',
+  Card: '₹ due',
+  Revenue: '₹',
+  Cost: '₹',
+  Meal: 'kcal',
+  Weight: 'kg',
+  Steps: 'steps',
+  Sleep: 'hours',
+  Workout: 'min',
+  Study: 'hours',
+  Practice: 'min',
+  Metric: 'units',
+  Goal: 'progress',
+  Review: '/ 5',
+}
+export const uid = () => crypto.randomUUID()
+const entrySchema = z
+  .object({
+    id: z.string().min(1).default(uid),
+    area: z.enum(areas),
+    kind,
+    title: z.string().trim().min(1).max(300),
+    date: z.iso.date(),
+    time: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .optional(),
+    notes: z.string().max(12000).default(''),
+    category: z.string().default(''),
+    amount: z.number().default(0),
+    target: z.number().nonnegative().optional(),
+    priority: z.enum(['High', 'Normal', 'Low']).default('Normal'),
+    done: z.boolean().default(false),
+    archived: z.boolean().default(false),
+    project: z.string().optional(),
+    period: z.enum(periods).optional(),
+    end: z.iso.date().optional(),
+    days: z.array(z.number().int().min(0).max(6)).default([]),
+    checks: z.array(z.iso.date()).default([]),
+    remote: z.string().optional(),
+    synced: z.string().optional(),
+    dirty: z.boolean().optional(),
+    grams: z.number().positive().optional(),
+    source: z.string().optional(),
+  })
+  .superRefine((r, ctx) => {
+    const error = (message: string) => ctx.addIssue({ code: 'custom', message })
+    if (!options(r.area).includes(r.kind)) error(`Invalid ${r.area} entry: ${r.kind}`)
+    if (r.kind === 'Goal' && !r.target) error('A goal needs a positive target.')
+    if (r.kind === 'Review' && (r.amount < 1 || r.amount > 5)) error('Rate your review from 1 to 5.')
+    if (r.amount < 0 && !['Reserve', 'Saving', 'Account', 'Metric'].includes(r.kind))
+      error('Enter a non-negative value.')
+    if (r.end && r.end < r.date) error('End date must follow the start date.')
+    if (r.kind === 'Habit' && !r.days.length) error('Select at least one weekday.')
+    if ((r.kind === 'Plan' || r.kind === 'Review') && !r.period) error('Select a planning period.')
+  })
+export type Entry = z.infer<typeof entrySchema>
+export type Draft = z.input<typeof entrySchema>
+export const entry = (d: Draft) => entrySchema.parse(d)
+export const chatReply = z.object({
+  answer: z.string().min(1),
+  tasks: z.array(z.object({ title: z.string().min(1).max(300), date: z.iso.date() })).max(12),
+})
+const message = chatReply.extend({
+  area: z.enum(areas),
+  project: z.string().optional(),
+  question: z.string(),
+})
+export const widgets = ['Cash flow', 'Goal progress', 'Priorities', 'Weekly habits'] as const
+export const schema = z
+  .object({
+    version: z.literal(1),
+    rows: z.array(entrySchema),
+    chats: z.array(message).default([]),
+    layout: z.array(z.enum(widgets)).default([...widgets]),
+    reserveTarget: z.number().positive().default(100000),
+  })
+  .superRefine(({ rows }, ctx) => {
+    const ids = new Set(rows.map((r) => r.id))
+    const projects = new Set(rows.filter((r) => r.kind === 'Idea').map((r) => r.id))
+    if (ids.size !== rows.length) ctx.addIssue({ code: 'custom', message: 'Duplicate record IDs.' })
+    if (
+      rows.some(
+        (r) => r.project && (r.area !== 'Business' || r.kind === 'Idea' || !projects.has(r.project)),
+      )
+    )
+      ctx.addIssue({ code: 'custom', message: 'Missing or invalid business idea.' })
+  })
+export type Data = z.infer<typeof schema>
+export const empty = () => schema.parse({ version: 1, rows: [] })
+export const today = () =>
+  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
+export const startDate = () =>
+  today() < '2027-01-01' ? '2027-01-01' : today() > '2027-12-31' ? '2027-12-31' : today()
+const dateOf = (date: string) => new Date(date + 'T12:00:00Z')
+export const shift = (date: string, n: number) =>
+  new Date(dateOf(date).getTime() + n * 86400000).toISOString().slice(0, 10)
+export const day = (date: string) => dateOf(date).getUTCDay()
+export const pretty = (
+  date: string,
+  format: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' },
+) => dateOf(date).toLocaleDateString('en-GB', { ...format, timeZone: 'UTC' })
+export function range(date: string, p: Period) {
+  let start = date,
+    end = date
+  if (p === 'Week') {
+    start = shift(date, -((day(date) + 6) % 7))
+    end = shift(start, 6)
+  }
+  if (p === 'Month') {
+    start = date.slice(0, 7) + '-01'
+    end = shift(shift(start, 32).slice(0, 7) + '-01', -1)
+  }
+  if (p === 'Year') {
+    start = date.slice(0, 4) + '-01-01'
+    end = date.slice(0, 4) + '-12-31'
+  }
+  return { start, end }
+}
+export const inRange = (date: string, r: ReturnType<typeof range>) => date >= r.start && date <= r.end
+export const periodName = (d: string, p: Period) => {
+  const { start, end } = range(d, p)
+  return p === 'Year'
+    ? d.slice(0, 4)
+    : p === 'Month'
+      ? pretty(d, { month: 'long', year: 'numeric' })
+      : p === 'Week'
+        ? `${pretty(start)} – ${pretty(end)}, ${end.slice(0, 4)}`
+        : pretty(d, { day: 'numeric', month: 'short', year: 'numeric' })
+}
+export const rupees = (value: number) =>
+  value.toLocaleString('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })
+export const total = (rows: Entry[], kind: Kind) =>
+  rows.reduce((a, r) => a + (r.kind === kind ? r.amount : 0), 0)
+export const ratio = (a: number, b: number) =>
+  b ? Math.min(100, Math.max(0, Math.round((a / b) * 100))) : 0
+export const actionable = (r: Entry) => ['Task', 'Assignment', 'Exam'].includes(r.kind)
+export const scheduled = (r: Entry, d: string) =>
+  r.kind === 'Habit' && d >= r.date && (!r.end || d <= r.end) && r.days.includes(day(d))
+export function stats(rows: Entry[], date: string, period: Period) {
+  const span = range(date, period)
+  const current = rows.filter((r) => inRange(r.date, span))
+  const tasks = current.filter(actionable)
+  const done = tasks.filter((r) => r.done).length
+  const income = total(current, 'Income'),
+    expense = total(current, 'Expense')
+  const goals = rows.filter((r) => r.kind === 'Goal' && !r.archived)
+  const reserve = total(
+    rows.filter((r) => r.date <= span.end),
+    'Reserve',
+  )
+  return { span, current, tasks, done, income, expense, goals, reserve }
+}
+export function goalProgress(goals: Entry[]) {
+  return goals.length
+    ? Math.round(goals.reduce((n, g) => n + ratio(g.amount, g.target ?? 0), 0) / goals.length)
+    : 0
+}
+export function series(rows: Entry[], date: string, p: Period) {
+  const { start, end } = range(date, p)
+  const points = []
+  for (let d = start; d <= end; d = p === 'Year' ? shift(range(d, 'Month').end, 1) : shift(d, 1)) {
+    const { income, expense } = stats(rows, d, p === 'Year' ? 'Month' : 'Day')
+    points.push({
+      label:
+        p === 'Year'
+          ? pretty(d, { month: 'short' })
+          : p === 'Week'
+            ? pretty(d, { weekday: 'short' })
+            : d.slice(-2),
+      income,
+      expense,
+    })
+  }
+  return points
+}
+
+export function reservePlan(data: Data, date: string) {
+  const { rows, reserveTarget } = data
+  const opening = total(
+    rows.filter((r) => r.date < range(date, 'Year').start),
+    'Reserve',
+  )
+  const monthly = total(
+    rows.filter((r) => r.category === 'Reserve'),
+    'Budget',
+  )
+  return Array.from({ length: 12 }, (_, i) => {
+    const d = date.slice(0, 4) + '-' + String(i + 1).padStart(2, '0') + '-01'
+    const target = Math.min(reserveTarget, opening + monthly * (i + 1))
+    const balance = stats(rows, d, 'Month').reserve
+    return { label: pretty(d, { month: 'short' }), target, balance }
+  })
+}
