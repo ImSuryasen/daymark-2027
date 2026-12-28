@@ -105,6 +105,10 @@ function SignIn({ preview }: { preview: () => void }) {
         }}
       >
         <h2>Open your planner</h2>
+        <small>
+          Daymark is a personal planner for tasks, goals and reviews. Daymark Calendar optionally
+          schedules tasks you select on a separate Google calendar with reminders.
+        </small>
         <label>
           Email
           <input
@@ -132,6 +136,9 @@ function SignIn({ preview }: { preview: () => void }) {
         <button type="button" className="link" onClick={preview}>
           Explore sample workspace
         </button>
+        <a className="link" href="./privacy.html">
+          Calendar privacy policy
+        </a>
       </form>
     </main>
   )
@@ -573,13 +580,15 @@ function Shell({ owner, exit }: { owner: string | null; exit: () => void }) {
                   </p>
                 )}
                 <div className="inline wrap">
-                  {(!calendar.connected || calendar.error) && (
+                  {live && (
                     <button
                       className="primary"
                       disabled={!live || calendar.working}
                       onClick={() => calendar.change('connect')}
                     >
-                      {calendar.error ? 'Reconnect' : 'Connect Google Calendar'}
+                      {calendar.connected || calendar.error
+                        ? 'Reconnect Google Calendar'
+                        : 'Connect Google Calendar'}
                     </button>
                   )}
                   <button
@@ -605,6 +614,9 @@ function Shell({ owner, exit }: { owner: string | null; exit: () => void }) {
                       Disconnect Calendar
                     </button>
                   )}
+                  <a className="link" href="./privacy.html">
+                    Calendar privacy policy
+                  </a>
                 </div>
               </Card>
               <Card title="Microsoft personal account">
