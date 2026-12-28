@@ -3,6 +3,7 @@ import { Search, Trash2 } from 'lucide-react'
 import {
   areas,
   entry,
+  newCalendarId,
   options,
   periods,
   shift,
@@ -21,6 +22,7 @@ export function Editor({
   commit,
   remove,
   live,
+  calendarConnected,
   busy,
 }: {
   draft: Draft
@@ -28,6 +30,7 @@ export function Editor({
   commit: (records: Entry[]) => void
   remove: (id: string) => void
   live: boolean
+  calendarConnected: boolean
   busy: boolean
 }) {
   const [r, set] = useState(draft)
@@ -76,6 +79,7 @@ export function Editor({
             entry({
               ...r,
               id: r.id ?? uid(),
+              calendar: r.calendar && { ...r.calendar, id: i ? newCalendarId() : r.calendar.id },
               date: shift(r.date, i * interval),
               dirty: kind === 'Task',
               period: kind === 'Plan' || kind === 'Review' ? (r.period ?? 'Day') : undefined,
@@ -248,18 +252,98 @@ export function Editor({
         </label>
       )}
       <label>
-        {task || kind === 'Goal' || kind === 'Card' ? 'Due date' : kind === 'Habit' ? 'Starts' : 'Date'}
+        {r.calendar
+          ? 'Start date'
+          : task || kind === 'Goal' || kind === 'Card'
+            ? 'Due date'
+            : kind === 'Habit'
+              ? 'Starts'
+              : 'Date'}
         <input type="date" required value={r.date} onChange={(e) => patch({ date: e.target.value })} />
       </label>
       {(task || kind === 'Habit') && (
         <label>
-          Time (IST)
+          {r.calendar ? 'Start time (IST)' : 'Time (IST)'}
           <input
             type="time"
+            required={!!r.calendar}
             value={r.time ?? ''}
             onChange={(e) => patch({ time: e.target.value || undefined })}
           />
         </label>
+      )}
+      {task && (
+        <div className="full calendar-option">
+          <label className="inline">
+            <input
+              type="checkbox"
+              checked={!!r.calendar}
+              onChange={(e) =>
+                patch({
+                  calendar: e.target.checked
+                    ? (draft.calendar ?? { duration: 30, reminders: [10, 0] })
+                    : undefined,
+                })
+              }
+            />
+            Add to Google Calendar
+          </label>
+          {r.calendar && (
+            <>
+              <div className="form">
+                <label>
+                  Duration (minutes)
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    max={1440}
+                    value={r.calendar.duration ?? ''}
+                    onChange={(e) =>
+                      patch({
+                        calendar: {
+                          ...r.calendar,
+                          duration: e.target.value === '' ? undefined : e.target.valueAsNumber,
+                        },
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  Notifications
+                  <select
+                    value={r.calendar.reminders?.join(',') ?? '10,0'}
+                    onChange={(e) =>
+                      patch({
+                        calendar: {
+                          ...r.calendar,
+                          reminders: e.target.value ? e.target.value.split(',').map(Number) : [],
+                        },
+                      })
+                    }
+                  >
+                    <option value="10,0">10 min before + at start</option>
+                    <option value="15,0">15 min before + at start</option>
+                    <option value="30,0">30 min before + at start</option>
+                    <option value="10">10 min before</option>
+                    <option value="0">At start</option>
+                    <option value="">None</option>
+                  </select>
+                </label>
+              </div>
+              <p>
+                {!live
+                  ? 'Preview only. Sign in to schedule events.'
+                  : !calendarConnected
+                    ? 'After saving, connect Google Calendar in Settings & data to send scheduled tasks.'
+                    : 'Only the title, timing and completion status go to your Daymark calendar. Completed tasks have no alerts.'}
+              </p>
+            </>
+          )}
+          {draft.calendar && !r.calendar && (
+            <p>Saving will remove this event from your Daymark calendar.</p>
+          )}
+        </div>
       )}
       {kind === 'Habit' && (
         <>

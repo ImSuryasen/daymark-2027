@@ -116,9 +116,9 @@ export function readFinance(csv: string) {
   })
 }
 const foods = z.array(z.object({ name: z.string(), kcal: z.number(), fdcId: z.number() }))
-async function invoke(body: object) {
+export async function invoke(body: object, service = 'assistant') {
   if (!db) throw Error('Configure Supabase and sign in to use this service.')
-  const { data, error } = await db.functions.invoke('assistant', { body })
+  const { data, error } = await db.functions.invoke(service, { body })
   if (error) {
     if (error.context instanceof Response) throw Error(`Service error: ${await error.context.text()}`)
     throw error

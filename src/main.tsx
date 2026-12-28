@@ -38,6 +38,7 @@ import { Planner, Channel } from './workspace'
 import { Editor } from './editor'
 import { db, download, explain, financeCSV, load, readFinance, save, type Snapshot } from './storage'
 import { sample, sampleDate } from './sample'
+import { useCalendar } from './calendar'
 import './style.css'
 
 type Page = Area | 'Overview' | 'Planner' | 'Settings'
@@ -155,7 +156,10 @@ function Shell({ owner, exit }: { owner: string | null; exit: () => void }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(() =>
     owner ? null : { data: sample(), revision: 0 },
   )
-  const [page, setPage] = useState<Page>('Overview')
+  const [page, setPage] = useState<Page>(() =>
+    location.search.includes('state=') ? 'Settings' : 'Overview',
+  )
+  const calendar = useCalendar(owner, snapshot?.data.rows)
   const [date, setDate] = useState(owner ? startDate : () => sampleDate)
   const [period, setPeriod] = useState<Period>('Year')
   const [drawer, menu] = useState(false)
@@ -256,7 +260,7 @@ function Shell({ owner, exit }: { owner: string | null; exit: () => void }) {
     }
     if (
       confirm(
-        'Delete this entry? Deleting a synced task here does not remove it in To Do. Remove it there too before syncing again.',
+        'Delete this entry? Linked Google Calendar events will be removed on sync. Microsoft To Do copies must be removed separately.',
       )
     ) {
       void persist({ ...data, rows: rows.filter((r) => r.id !== id) }).then((ok) => {
@@ -285,7 +289,12 @@ function Shell({ owner, exit }: { owner: string | null; exit: () => void }) {
         notify('Uploaded to OneDrive')
       }
       if (action === 'pull') {
-        const replacement = readFinance(await ms.drive())
+        const replacement = readFinance(await ms.drive()).map((r) => {
+          const original = rows.find(
+            (old) => old.id === r.id && old.area === 'Finance' && old.kind === r.kind,
+          )
+          return original?.calendar ? { ...r, calendar: original.calendar } : r
+        })
         if (
           replacement.length &&
           confirm(`Replace all finance records with ${replacement.length} entries from OneDrive?`)
@@ -455,6 +464,18 @@ function Shell({ owner, exit }: { owner: string | null; exit: () => void }) {
             )}
           </div>
           {!draft && !layout && alert}
+          {live &&
+            page !== 'Settings' &&
+            (calendar.error || (!calendar.connected && !calendar.working && calendar.scheduled > 0)) && (
+              <div className="row error wrap" role="alert">
+                <span>
+                  Google Calendar sync pending. {calendar.error || 'Connect to send selected tasks.'}
+                </span>
+                <button className="link" onClick={() => go('Settings')}>
+                  Calendar settings
+                </button>
+              </div>
+            )}
           {live && !rows.length && page !== 'Settings' && (
             <Card title="Start your year">
               <p>Import your private starter file or add your first entry.</p>
@@ -522,6 +543,70 @@ function Shell({ owner, exit }: { owner: string | null; exit: () => void }) {
                   )}
                 </div>
               </Card>
+              <Card
+                title="Google Calendar"
+                action={
+                  <span className="tag">
+                    {calendar.working
+                      ? 'Syncing…'
+                      : calendar.error
+                        ? 'Needs attention'
+                        : calendar.connected
+                          ? 'Connected'
+                          : 'Not connected'}
+                  </span>
+                }
+              >
+                <p>
+                  Check Add to Google Calendar on a task to send its title, schedule and completion
+                  status to a separate Daymark calendar. Only Daymark-created calendars are accessible.
+                  Edits sync from Daymark to Google, not the other way around.
+                </p>
+                <p>
+                  {calendar.scheduled} selected · Turn on Daymark calendar sync and notifications on your
+                  devices. Completing a task stops its reminders. Unchecking or deleting it removes the
+                  event on sync.
+                </p>
+                {calendar.error && (
+                  <p className="error" role="alert">
+                    {calendar.error}
+                  </p>
+                )}
+                <div className="inline wrap">
+                  {(!calendar.connected || calendar.error) && (
+                    <button
+                      className="primary"
+                      disabled={!live || calendar.working}
+                      onClick={() => calendar.change('connect')}
+                    >
+                      {calendar.error ? 'Reconnect' : 'Connect Google Calendar'}
+                    </button>
+                  )}
+                  <button
+                    className="secondary"
+                    disabled={!live || calendar.working}
+                    onClick={calendar.sync}
+                  >
+                    Sync calendar
+                  </button>
+                  {calendar.connected && (
+                    <button
+                      className="secondary"
+                      disabled={calendar.working}
+                      onClick={() => {
+                        if (
+                          confirm(
+                            'Revoke access? Existing events and reminders will stay in Google Calendar.',
+                          )
+                        )
+                          void calendar.change('disconnect')
+                      }}
+                    >
+                      Disconnect Calendar
+                    </button>
+                  )}
+                </div>
+              </Card>
               <Card title="Microsoft personal account">
                 <p>
                   Use a dedicated Daymark 2027 list. Sync imports new To Do items into Professional. The
@@ -586,7 +671,15 @@ function Shell({ owner, exit }: { owner: string | null; exit: () => void }) {
       {draft && (
         <Modal title={draft.id ? 'Edit entry' : 'New entry'} close={close}>
           {alert}
-          <Editor draft={draft} rows={rows} commit={commit} remove={remove} busy={busy} live={live} />
+          <Editor
+            draft={draft}
+            rows={rows}
+            commit={commit}
+            remove={remove}
+            busy={busy}
+            live={live}
+            calendarConnected={calendar.connected}
+          />
         </Modal>
       )}
       {layout && (

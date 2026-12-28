@@ -88,7 +88,7 @@ function fromGraph(t: Task, local?: Entry) {
     kind: 'Task',
     title: t.title,
     date: t.dueDateTime?.dateTime.slice(0, 10) ?? local?.date ?? startDate(),
-    time,
+    time: time ?? (local?.calendar ? local.time : undefined),
     priority: t.importance === 'high' ? 'High' : t.importance === 'low' ? 'Low' : 'Normal',
     notes: (t.body?.content ?? '').trimEnd().replace(tag, '').trimEnd(),
     done: t.status === 'completed',

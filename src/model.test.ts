@@ -4,6 +4,21 @@ import { empty, entry, range, reservePlan, schema, scheduled, stats } from './mo
 import { financeCSV, readFinance } from './storage.ts'
 
 const base = { area: 'Finance', date: '2027-01-01', title: 'Example' } as const
+test('time alone never shares a task, and opting in requires a valid start and schedule', () => {
+  const task = { ...base, kind: 'Task', time: '09:30' } as const
+  assert.equal(entry(task).calendar, undefined)
+  assert.throws(() => entry({ ...base, kind: 'Task', calendar: {} }))
+  assert.throws(() => entry({ ...task, calendar: { duration: 0 } }))
+  assert.throws(() => entry({ ...task, kind: 'Expense', calendar: {} }))
+  const first = entry({ ...task, calendar: {} })
+  const second = entry({ ...task, calendar: {} })
+  assert.equal(first.calendar?.duration, 30)
+  assert.deepEqual(first.calendar?.reminders, [10, 0])
+  assert.notEqual(first.calendar?.id, second.calendar?.id)
+  assert.throws(() =>
+    schema.parse({ ...empty(), rows: [first, { ...second, calendar: first.calendar }] }),
+  )
+})
 test('reserve plans include opening savings but not spending, settlements or assumed deposits', () => {
   const rows = [
     entry({ ...base, kind: 'Reserve', date: '2026-12-31', amount: 80 }),

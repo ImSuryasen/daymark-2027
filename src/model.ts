@@ -68,6 +68,15 @@ export const units: Partial<Record<Kind, string>> = {
   Review: '/ 5',
 }
 export const uid = () => crypto.randomUUID()
+export const newCalendarId = () => uid().replaceAll('-', '')
+const schedule = z.object({
+  id: z
+    .string()
+    .regex(/^[a-f0-9]{32}$/)
+    .default(newCalendarId),
+  duration: z.number().int().min(1).max(1440).default(30),
+  reminders: z.array(z.number().int().min(0).max(40320)).max(2).default([10, 0]),
+})
 const entrySchema = z
   .object({
     id: z.string().min(1).default(uid),
@@ -75,6 +84,7 @@ const entrySchema = z
     kind,
     title: z.string().trim().min(1).max(300),
     date: z.iso.date(),
+    calendar: schedule.optional(),
     time: z
       .string()
       .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
@@ -100,6 +110,8 @@ const entrySchema = z
   .superRefine((r, ctx) => {
     const error = (message: string) => ctx.addIssue({ code: 'custom', message })
     if (!options(r.area).includes(r.kind)) error(`Invalid ${r.area} entry: ${r.kind}`)
+    if (r.calendar && (!r.time || !['Task', 'Assignment', 'Exam'].includes(r.kind)))
+      error('A calendar task needs a date and start time.')
     if (r.kind === 'Goal' && !r.target) error('A goal needs a positive target.')
     if (r.kind === 'Review' && (r.amount < 1 || r.amount > 5)) error('Rate your review from 1 to 5.')
     if (r.amount < 0 && !['Reserve', 'Saving', 'Account', 'Metric'].includes(r.kind))
@@ -131,6 +143,9 @@ export const schema = z
   })
   .superRefine(({ rows }, ctx) => {
     const ids = new Set(rows.map((r) => r.id))
+    const scheduledIds = rows.flatMap((r) => (r.calendar ? [r.calendar.id] : []))
+    if (new Set(scheduledIds).size !== scheduledIds.length)
+      ctx.addIssue({ code: 'custom', message: 'Duplicate calendar event IDs.' })
     const projects = new Set(rows.filter((r) => r.kind === 'Idea').map((r) => r.id))
     if (ids.size !== rows.length) ctx.addIssue({ code: 'custom', message: 'Duplicate record IDs.' })
     if (

@@ -318,7 +318,10 @@ export function Records({
                   <td>
                     {pretty(r.date)}
                     {r.date.slice(0, 4) !== '2027' && ` ${r.date.slice(0, 4)}`}
-                    <small>{r.time}</small>
+                    <small>
+                      {r.time}
+                      {r.calendar && ` · Calendar (${r.calendar.duration} min)`}
+                    </small>
                   </td>
                   <td>
                     {task ? (
