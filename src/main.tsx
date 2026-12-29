@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import {
   areas,
+  empty,
   periods,
   range,
   schema,
@@ -37,7 +38,6 @@ import { Dashboard, icons, labels, Card } from './dashboard'
 import { Planner, Channel } from './workspace'
 import { Editor } from './editor'
 import { db, download, explain, financeCSV, load, readFinance, save, type Snapshot } from './storage'
-import { sample, sampleDate } from './sample'
 import { useCalendar } from './calendar'
 import { references } from './ledger'
 import './style.css'
@@ -78,7 +78,7 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
     </dialog>
   )
 }
-function SignIn({ preview }: { preview: () => void }) {
+function SignIn() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, report] = useState('')
@@ -130,9 +130,6 @@ function SignIn({ preview }: { preview: () => void }) {
         <button className="primary" disabled={pending}>
           Sign in
         </button>
-        <button type="button" className="link" onClick={preview}>
-          Explore sample workspace
-        </button>
         <a className="link" href="./privacy.html">
           Calendar privacy policy
         </a>
@@ -142,7 +139,6 @@ function SignIn({ preview }: { preview: () => void }) {
 }
 function App() {
   const [owner, setOwner] = useState<string | null | undefined>(db ? undefined : null)
-  const [demo, preview] = useState(!db)
   useEffect(() => {
     if (db) {
       const { data } = db.auth.onAuthStateChange((event, session) => {
@@ -153,18 +149,18 @@ function App() {
     }
   }, [])
   if (owner === undefined) return <p>Opening your workspace…</p>
-  if (!owner && !demo) return <SignIn preview={() => preview(true)} />
-  return <Shell key={owner ?? 'demo'} owner={owner} exit={() => preview(false)} />
+  if (!owner && db) return <SignIn />
+  return <Shell key={owner ?? 'preview'} owner={owner} />
 }
-function Shell({ owner, exit }: { owner: string | null; exit: () => void }) {
+function Shell({ owner }: { owner: string | null }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(() =>
-    owner ? null : { data: sample(), revision: 0 },
+    owner ? null : { data: empty(), revision: 0 },
   )
   const [page, setPage] = useState<Page>(() =>
     location.search.includes('state=') ? 'Settings' : 'Overview',
   )
   const calendar = useCalendar(owner, snapshot?.data.rows)
-  const [date, setDate] = useState(owner ? startDate : () => sampleDate)
+  const [date, setDate] = useState(startDate)
   const generalPeriod = useState<Period>('Year')
   const financePeriod = useState<Period>('Month')
   const [period, setPeriod] = page === 'Finance' ? financePeriod : generalPeriod
@@ -370,23 +366,17 @@ function Shell({ owner, exit }: { owner: string | null; exit: () => void }) {
         <div className="bottom">
           {nav('Settings')}
           <div className="profile">
-            <span>{live ? '27' : 'S'}</span>
+            <span>27</span>
             <div>
-              <b>{live ? 'My workspace' : 'Sample workspace'}</b>
+              <b>{live ? 'My workspace' : 'Local preview'}</b>
               <small>{live ? 'Supabase · Private' : 'Preview · Not saved'}</small>
             </div>
             {db && (
               <button
-                aria-label={live ? 'Sign out' : 'Back to sign in'}
+                aria-label="Sign out"
                 onClick={async () => {
-                  if (live && db) {
-                    const { error } = await db.auth.signOut()
-                    if (error) {
-                      report(error.message)
-                      return
-                    }
-                  }
-                  exit()
+                  const result = await db?.auth.signOut()
+                  if (result?.error) report(result.error.message)
                 }}
               >
                 <LogOut size={16} />
@@ -409,7 +399,7 @@ function Shell({ owner, exit }: { owner: string | null; exit: () => void }) {
           <div className="inline">
             <button className="status" onClick={() => go('Settings')}>
               {live ? <Cloud size={15} /> : <i />}
-              {busy ? 'Saving…' : live ? 'Cloud workspace' : 'Sample data'}
+              {busy ? 'Saving…' : live ? 'Cloud workspace' : 'Local preview'}
             </button>
             <button
               className="primary"
@@ -488,11 +478,14 @@ function Shell({ owner, exit }: { owner: string | null; exit: () => void }) {
                 </button>
               </div>
             )}
-          {live && !rows.length && page !== 'Settings' && (
+          {!rows.length && page === 'Overview' && (
             <Card title="Start your year">
-              <p>Import your private starter file or add your first entry.</p>
-              <button className="primary" onClick={() => go('Settings')}>
-                Import data
+              <p>Your planner is empty. Add an entry in any area to get started.</p>
+              <button
+                className="primary"
+                onClick={() => edit({ area: 'Finance', kind: 'Task', title: '', date })}
+              >
+                Add first entry
               </button>
             </Card>
           )}
@@ -501,17 +494,12 @@ function Shell({ owner, exit }: { owner: string | null; exit: () => void }) {
           {area && <Channel key={area} {...props} area={area} project={project} select={select} />}
           {page === 'Settings' && (
             <div className="stack">
-              <Card title={live ? 'Private workspace' : 'Sample workspace'}>
+              <Card title={live ? 'Private workspace' : 'Local preview'}>
                 <p>
                   {live
                     ? 'Saved to Supabase after each change. Refocus the window to load changes from another device.'
-                    : 'Fictional 2027 data. Changes reset on refresh. Sign in to import or save real records.'}
+                    : 'Changes reset on refresh. Configure Supabase to save your entries.'}
                 </p>
-                {!db && (
-                  <p>
-                    Configure Supabase as described in the setup guide to enable sign-in and imports.
-                  </p>
-                )}
                 <div className="inline wrap">
                   <button
                     className="secondary"

@@ -93,6 +93,21 @@ export function CashFlow({
 }: Actions & { initialMetric?: string }) {
   const [metric, setMetric] = useState(initialMetric)
   const [hover, setHover] = useState<number>()
+  if (
+    !data.rows.some(
+      (r) => r.area === 'Finance' && ['Income', 'Expense', 'Refund', 'Reserve'].includes(r.kind),
+    )
+  ) {
+    return (
+      <Card title={metric === 'Reserve' ? 'Reserve history' : 'Cash flow'}>
+        <p>
+          {metric === 'Reserve'
+            ? 'No reserve activity yet.'
+            : 'Log income or spending to see your cash flow.'}
+        </p>
+      </Card>
+    )
+  }
   const activity = series(data.rows, date, period)
   const projection = reservePlan(data, date)
   const selected =
@@ -386,14 +401,16 @@ export function Dashboard(props: Actions) {
               <Wallet size={17} /> Emergency reserve
             </span>
             <strong>{rupees(reserve)}</strong>
-            <small>of {rupees(data.reserveTarget)} target</small>
+            <small>
+              {data.reserveTarget ? `of ${rupees(data.reserveTarget)} target` : 'No target set'}
+            </small>
             <span className="foot">
               {reserve >= saved ? '+' : ''}
               {rupees(reserve - saved)} this {period.toLowerCase()}
             </span>
           </div>
           <div className="ring" style={{ '--pct': funded + '%' } as CSSProperties}>
-            <b>{funded}%</b>
+            <b>{data.reserveTarget ? `${funded}%` : '—'}</b>
           </div>
         </button>
         <button className="summary Finance" onClick={() => go('Finance')}>

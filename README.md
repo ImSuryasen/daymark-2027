@@ -1,6 +1,6 @@
 # Daymark · 2027 planner
 
-Use Node 22 LTS or newer. Run `npm ci`, then `npm run dev`. Without Supabase the app is a **temporary sample workspace**. It resets on reload. Do not enter real information there.
+Use Node 22 LTS or newer. Run `npm ci`, then `npm run dev`. Without Supabase the app opens an empty local preview that resets on reload. Do not enter real information there.
 
 ## Enable private storage
 
@@ -13,12 +13,12 @@ Use Node 22 LTS or newer. Run `npm ci`, then `npm run dev`. Without Supabase the
    VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
    ```
 
-4. Sign in. Under **Settings & data → Import private JSON**, select the local `private/2027-starter.json` supplied separately from the Git repository. Import once; the other devices will load it on sign-in. Imports **replace**, not merge. Use JSON backup before replacing anything. Check for a successful save and refresh on a second device. Changes load when a window regains focus. This is not an offline database or live collaborative editor.
-5. Keep the local starter and exports in protected storage. They are plain text. Never commit them or place them in `public/`. Keep backups independent of Supabase, including if a free project is paused. A channel export is for analysis; only the full Settings backup restores everything.
+4. Sign in. A new workspace starts empty with no financial target. Add entries directly, or restore an existing full backup under **Settings & data → Import private JSON**. Imports **replace**, not merge. Changes load when a window regains focus. This is not an offline database or live collaborative editor.
+5. Save a JSON backup before replacing data. Keep exports in protected storage. They are plain text. Never commit them or place them in `public/`. Keep backups independent of Supabase, including if a free project is paused. A channel export is for analysis; only the full Settings backup restores everything.
 
 ## GitHub Pages
 
-Publish only built assets, never the repository root. Before pushing, check `git status --short` and `git check-ignore private/2027-starter.json .env.local`. Create an empty GitHub repository and connect its remote to the local `main` branch. In **Settings → Pages** choose **GitHub Actions**. Add the same public client settings under **Settings → Secrets and variables → Actions → Variables**. Optionally add `VITE_MICROSOFT_CLIENT_ID` below. Push to `main` or run [Publish Daymark](.github/workflows/pages.yml) manually after changing variables. The workflow tests, builds with relative paths and publishes only `dist/`.
+Publish only built assets, never the repository root. Before pushing, check `git status --short` and `git check-ignore private/ .env.local`. Create an empty GitHub repository and connect its remote to the local `main` branch. In **Settings → Pages** choose **GitHub Actions**. Add the same public client settings under **Settings → Secrets and variables → Actions → Variables**. Optionally add `VITE_MICROSOFT_CLIENT_ID` below. Push to `main` or run [Publish Daymark](.github/workflows/pages.yml) manually after changing variables. The workflow tests, builds with relative paths and publishes only `dist/`.
 
 The website and its JavaScript are public. Never put a database password, service-role key, AI key or USDA key in `VITE_` settings. Use a dedicated origin or custom domain if other untrusted apps share your Pages origin: browser storage, including sign-in state, is shared across paths. Sign out on shared devices.
 

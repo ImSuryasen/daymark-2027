@@ -179,7 +179,7 @@ export const schema = z
     rows: z.array(entrySchema),
     chats: z.array(message).default([]),
     layout: z.array(z.enum(widgets)).default([...widgets]),
-    reserveTarget: z.number().positive().default(100000),
+    reserveTarget: z.number().nonnegative().default(0),
   })
   .superRefine(({ rows }, ctx) => {
     try {

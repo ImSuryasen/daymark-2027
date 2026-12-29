@@ -377,7 +377,7 @@ function Reserve({
   book,
   monthly,
 }: { book: Book; monthly: number } & Pick<Props, 'data' | 'save' | 'busy'>) {
-  const [target, set] = useState(String(data.reserveTarget))
+  const [target, set] = useState(data.reserveTarget ? String(data.reserveTarget) : '')
   const gap = Math.max(0, data.reserveTarget - book.reserve)
   return (
     <Card title="Emergency fund" action={<ShieldCheck size={20} />}>
@@ -389,19 +389,23 @@ function Reserve({
           }}
         >
           <div>
-            <strong>{ratio(book.reserve, data.reserveTarget)}%</strong>
-            <small>Funded</small>
+            <strong>{data.reserveTarget ? `${ratio(book.reserve, data.reserveTarget)}%` : '—'}</strong>
+            <small>{data.reserveTarget ? 'Funded' : 'No target'}</small>
           </div>
         </div>
         <div>
           <small>Set aside</small>
           <strong>{rupees(book.reserve)}</strong>
-          <p>{rupees(gap)} left to fund</p>
-          <small>
-            {monthly
-              ? `${Math.ceil(gap / monthly)} more monthly transfers at ${rupees(monthly)} or less.`
-              : 'Add a Reserve budget for a timeline.'}
-          </small>
+          {data.reserveTarget > 0 && (
+            <>
+              <p>{rupees(gap)} left to fund</p>
+              <small>
+                {monthly
+                  ? `${Math.ceil(gap / monthly)} more monthly transfers at ${rupees(monthly)} or less.`
+                  : 'Add a Reserve budget for a timeline.'}
+              </small>
+            </>
+          )}
         </div>
       </div>
       <form

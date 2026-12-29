@@ -167,7 +167,7 @@ function Assistant({
       <p>
         {live
           ? `Sending shares this question, the ${context.length} filtered records with notes and up to four previous exchanges from this workspace with your configured AI provider. Suggestions are not saved as tasks until approved.`
-          : 'Sign in and configure the assistant function to send questions. Sample data stays in this tab.'}
+          : 'Sign in and configure the assistant function to send questions.'}
       </p>
       {history.map((c, i) => (
         <article key={i}>
