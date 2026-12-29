@@ -45,8 +45,7 @@ async function calendarTasks(tx: postgres.TransactionSql, owner: string) {
     select item->>'title' as title, item->>'date' as date, item->>'time' as time,
       (item->>'done')::boolean as done, item->'calendar' as calendar
     from public.planners p, lateral jsonb_array_elements(p.data->'rows') item
-    where p.owner=${owner} and item->>'kind' in ('Task','Assignment','Exam')
-      and jsonb_typeof(item->'calendar')='object'`
+    where p.owner=${owner} and jsonb_typeof(item->'calendar')='object'`
 }
 
 Deno.serve(async (req) => {

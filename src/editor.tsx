@@ -43,6 +43,8 @@ export function Editor({
   const patch = (values: Partial<Draft>) => set({ ...r, ...values })
   const kind = r.kind
   const task = ['Task', 'Assignment', 'Exam'].includes(kind)
+  const hasOwnTime = task || kind === 'Habit'
+  const schedule = { date: r.date, time: r.calendar ? r.time : undefined, calendar: r.calendar }
   const unit = units[kind]
   const choices =
     kind === 'Idea'
@@ -101,7 +103,7 @@ export function Editor({
             set(
               options(area).includes(kind)
                 ? { ...r, area, project: undefined }
-                : { area, kind: 'Task', title: r.title, date: r.date },
+                : { area, kind: 'Task', title: r.title, ...schedule },
             )
           }}
         >
@@ -121,7 +123,7 @@ export function Editor({
               project: e.target.value === 'Idea' ? undefined : r.project,
               kind: e.target.value as Kind,
               title: r.title,
-              date: r.date,
+              ...schedule,
             })
           }
         >
@@ -261,7 +263,7 @@ export function Editor({
               : 'Date'}
         <input type="date" required value={r.date} onChange={(e) => patch({ date: e.target.value })} />
       </label>
-      {(task || kind === 'Habit') && (
+      {(hasOwnTime || r.calendar) && (
         <label>
           {r.calendar ? 'Start time (IST)' : 'Time (IST)'}
           <input
@@ -272,79 +274,79 @@ export function Editor({
           />
         </label>
       )}
-      {task && (
-        <div className="full calendar-option">
-          <label className="inline">
-            <input
-              type="checkbox"
-              checked={!!r.calendar}
-              onChange={(e) =>
-                patch({
-                  calendar: e.target.checked
-                    ? (draft.calendar ?? { duration: 30, reminders: [10, 0] })
-                    : undefined,
-                })
-              }
-            />
-            Add to Google Calendar
-          </label>
-          {r.calendar && (
-            <>
-              <div className="form">
-                <label>
-                  Duration (minutes)
-                  <input
-                    type="number"
-                    required
-                    min={1}
-                    max={1440}
-                    value={r.calendar.duration ?? ''}
-                    onChange={(e) =>
-                      patch({
-                        calendar: {
-                          ...r.calendar,
-                          duration: e.target.value === '' ? undefined : e.target.valueAsNumber,
-                        },
-                      })
-                    }
-                  />
-                </label>
-                <label>
-                  Notifications
-                  <select
-                    value={r.calendar.reminders?.join(',') ?? '10,0'}
-                    onChange={(e) =>
-                      patch({
-                        calendar: {
-                          ...r.calendar,
-                          reminders: e.target.value ? e.target.value.split(',').map(Number) : [],
-                        },
-                      })
-                    }
-                  >
-                    <option value="10,0">10 min before + at start</option>
-                    <option value="15,0">15 min before + at start</option>
-                    <option value="30,0">30 min before + at start</option>
-                    <option value="10">10 min before</option>
-                    <option value="0">At start</option>
-                    <option value="">None</option>
-                  </select>
-                </label>
-              </div>
-              <p>
-                {!live
-                  ? 'Preview only. Sign in to schedule events.'
-                  : !calendarConnected
-                    ? 'After saving, connect Google Calendar in Settings & data to send scheduled tasks.'
-                    : 'Only the title, timing and completion status go to your Daymark calendar. Completed tasks have no alerts.'}
-              </p>
-            </>
-          )}
-          {draft.calendar && !r.calendar && (
-            <p>Saving will remove this event from your Daymark calendar.</p>
-          )}
-        </div>
-      )}
+      <div className="full calendar-option">
+        <label className="inline">
+          <input
+            type="checkbox"
+            checked={!!r.calendar}
+            onChange={(e) =>
+              patch({
+                time: e.target.checked || hasOwnTime ? r.time : undefined,
+                calendar: e.target.checked
+                  ? (draft.calendar ?? { duration: 30, reminders: [10, 0] })
+                  : undefined,
+              })
+            }
+          />
+          Add to Google Calendar
+        </label>
+        {r.calendar && (
+          <>
+            <div className="form">
+              <label>
+                Duration (minutes)
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={1440}
+                  value={r.calendar.duration ?? ''}
+                  onChange={(e) =>
+                    patch({
+                      calendar: {
+                        ...r.calendar,
+                        duration: e.target.value === '' ? undefined : e.target.valueAsNumber,
+                      },
+                    })
+                  }
+                />
+              </label>
+              <label>
+                Notifications
+                <select
+                  value={r.calendar.reminders?.join(',') ?? '10,0'}
+                  onChange={(e) =>
+                    patch({
+                      calendar: {
+                        ...r.calendar,
+                        reminders: e.target.value ? e.target.value.split(',').map(Number) : [],
+                      },
+                    })
+                  }
+                >
+                  <option value="10,0">10 min before + at start</option>
+                  <option value="15,0">15 min before + at start</option>
+                  <option value="30,0">30 min before + at start</option>
+                  <option value="10">10 min before</option>
+                  <option value="0">At start</option>
+                  <option value="">None</option>
+                </select>
+              </label>
+            </div>
+            <p>
+              {!live
+                ? 'Preview only. Sign in to schedule events.'
+                : !calendarConnected
+                  ? 'After saving, connect Google Calendar in Settings & data to send scheduled entries.'
+                  : 'Google receives the title, schedule and completion status, not your notes or amounts.'}
+              {kind === 'Habit' && ' Only the start date is added, not the repeating weekdays.'}
+            </p>
+          </>
+        )}
+        {draft.calendar && !r.calendar && (
+          <p>Saving will remove this event from your Daymark calendar.</p>
+        )}
+      </div>
       {kind === 'Habit' && (
         <>
           <label>

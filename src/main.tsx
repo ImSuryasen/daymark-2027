@@ -107,7 +107,7 @@ function SignIn({ preview }: { preview: () => void }) {
         <h2>Open your planner</h2>
         <small>
           Daymark is a personal planner for tasks, goals and reviews. Daymark Calendar optionally
-          schedules tasks you select on a separate Google calendar with reminders.
+          schedules entries you select on a separate Google calendar with reminders.
         </small>
         <label>
           Email
@@ -565,14 +565,14 @@ function Shell({ owner, exit }: { owner: string | null; exit: () => void }) {
                 }
               >
                 <p>
-                  Check Add to Google Calendar on a task to send its title, schedule and completion
+                  Check Add to Google Calendar on any entry to send its title, schedule and completion
                   status to a separate Daymark calendar. Only Daymark-created calendars are accessible.
                   Edits sync from Daymark to Google, not the other way around.
                 </p>
                 <p>
                   {calendar.scheduled} selected · Turn on Daymark calendar sync and notifications on your
-                  devices. Completing a task stops its reminders. Unchecking or deleting it removes the
-                  event on sync.
+                  devices. Completing a task stops its reminders. Habits create one event on their start
+                  date. Unchecking or deleting an entry removes the event on sync.
                 </p>
                 {calendar.error && (
                   <p className="error" role="alert">

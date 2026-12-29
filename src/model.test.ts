@@ -1,15 +1,32 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { empty, entry, range, reservePlan, schema, scheduled, stats } from './model.ts'
+import { areas, empty, entry, options, range, reservePlan, schema, scheduled, stats } from './model.ts'
 import { financeCSV, readFinance } from './storage.ts'
 
 const base = { area: 'Finance', date: '2027-01-01', title: 'Example' } as const
-test('time alone never shares a task, and opting in requires a valid start and schedule', () => {
+test('every area and entry type supports calendar opt-in with a required start time', () => {
+  for (const area of areas) {
+    for (const kind of options(area)) {
+      const draft = {
+        ...base,
+        area,
+        kind,
+        days: [1, 3],
+        period: 'Week' as const,
+        amount: 2,
+        target: 5,
+      }
+      assert.equal(entry({ ...draft, time: '09:30' }).calendar, undefined)
+      assert.throws(() => entry({ ...draft, calendar: {} }), /start time/)
+      const saved = entry({ ...draft, time: '09:30', calendar: {} })
+      assert.ok(saved.calendar, `${area} / ${kind}`)
+      assert.deepEqual(entry(saved).calendar, saved.calendar)
+    }
+  }
+})
+test('calendar schedules validate duration and give repeated entries unique event IDs', () => {
   const task = { ...base, kind: 'Task', time: '09:30' } as const
-  assert.equal(entry(task).calendar, undefined)
-  assert.throws(() => entry({ ...base, kind: 'Task', calendar: {} }))
   assert.throws(() => entry({ ...task, calendar: { duration: 0 } }))
-  assert.throws(() => entry({ ...task, kind: 'Expense', calendar: {} }))
   const first = entry({ ...task, calendar: {} })
   const second = entry({ ...task, calendar: {} })
   assert.equal(first.calendar?.duration, 30)

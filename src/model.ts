@@ -110,8 +110,7 @@ const entrySchema = z
   .superRefine((r, ctx) => {
     const error = (message: string) => ctx.addIssue({ code: 'custom', message })
     if (!options(r.area).includes(r.kind)) error(`Invalid ${r.area} entry: ${r.kind}`)
-    if (r.calendar && (!r.time || !['Task', 'Assignment', 'Exam'].includes(r.kind)))
-      error('A calendar task needs a date and start time.')
+    if (r.calendar && !r.time) error('A calendar entry needs a date and start time.')
     if (r.kind === 'Goal' && !r.target) error('A goal needs a positive target.')
     if (r.kind === 'Review' && (r.amount < 1 || r.amount > 5)) error('Rate your review from 1 to 5.')
     if (r.amount < 0 && !['Reserve', 'Saving', 'Account', 'Metric'].includes(r.kind))
