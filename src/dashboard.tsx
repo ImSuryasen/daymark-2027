@@ -85,8 +85,13 @@ export function Card({
     </section>
   )
 }
-function CashFlow({ data, date, period }: Actions) {
-  const [metric, setMetric] = useState('')
+export function CashFlow({
+  data,
+  date,
+  period,
+  initialMetric = '',
+}: Actions & { initialMetric?: string }) {
+  const [metric, setMetric] = useState(initialMetric)
   const [hover, setHover] = useState<number>()
   const activity = series(data.rows, date, period)
   const projection = reservePlan(data, date)
@@ -101,7 +106,7 @@ function CashFlow({ data, date, period }: Actions) {
     ? projection.map((p) => ({ label: p.label, income: p.balance, expense: p.target }))
     : activity
   const values = points.map((p) => (net ? p.income - p.expense : p.income))
-  const low = Math.min(0, ...values)
+  const low = Math.min(0, ...values, ...(net ? [] : points.map((p) => p.expense)))
   const high = Math.max(1, ...values, ...(net ? [] : points.map((p) => p.expense)))
   const step = Math.pow(10, Math.floor(Math.log10((high - low) / 4)))
   const min = Math.floor(low / step) * step

@@ -39,6 +39,7 @@ import { Editor } from './editor'
 import { db, download, explain, financeCSV, load, readFinance, save, type Snapshot } from './storage'
 import { sample, sampleDate } from './sample'
 import { useCalendar } from './calendar'
+import { references } from './ledger'
 import './style.css'
 
 type Page = Area | 'Overview' | 'Planner' | 'Settings'
@@ -164,7 +165,9 @@ function Shell({ owner, exit }: { owner: string | null; exit: () => void }) {
   )
   const calendar = useCalendar(owner, snapshot?.data.rows)
   const [date, setDate] = useState(owner ? startDate : () => sampleDate)
-  const [period, setPeriod] = useState<Period>('Year')
+  const generalPeriod = useState<Period>('Year')
+  const financePeriod = useState<Period>('Month')
+  const [period, setPeriod] = page === 'Finance' ? financePeriod : generalPeriod
   const [drawer, menu] = useState(false)
   const [draft, edit] = useState<Draft>()
   const [layout, customize] = useState<Data['layout']>()
@@ -251,12 +254,18 @@ function Shell({ owner, exit }: { owner: string | null; exit: () => void }) {
     }
   }
   function commit(records: Entry[]) {
-    const ids = new Set(records.map((r) => r.id))
-    void persist({ ...data, rows: [...rows.filter((r) => !ids.has(r.id)), ...records] }).then((ok) => {
+    // Preserve the order of same-day purchases and sales when editing a trade.
+    const next = new Map(rows.map((r) => [r.id, r]))
+    for (const record of records) next.set(record.id, record)
+    void persist({ ...data, rows: [...next.values()] }).then((ok) => {
       if (ok && records[0]?.kind === 'Idea') select(records[0].id)
     })
   }
   function remove(id: string) {
+    if (rows.some((r) => references(r, id))) {
+      report('This account, card or holding has linked transactions. Archive it to keep its history.')
+      return
+    }
     if (rows.some((r) => r.project === id) || data.chats.some((c) => c.project === id)) {
       report('An idea with linked records or conversations cannot be deleted.')
       return

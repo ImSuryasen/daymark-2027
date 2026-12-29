@@ -50,7 +50,7 @@ export function download(name: string, text: string) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
-const fields = [
+const originalFields = [
   'id',
   'kind',
   'title',
@@ -70,6 +70,18 @@ const fields = [
   'remote',
   'synced',
 ] as const
+const financeNumbers = ['limit', 'statementDay', 'dueDay', 'quantity', 'price'] as const
+const fields = [
+  ...originalFields,
+  'accountId',
+  'toId',
+  'holdingId',
+  'method',
+  'symbol',
+  'exchange',
+  'sip',
+  ...financeNumbers,
+] as const
 export function financeCSV(rows: Entry[]) {
   const data = rows
     .filter((r) => r.area === 'Finance')
@@ -82,9 +94,12 @@ export function readFinance(csv: string) {
     skipEmptyLines: true,
     delimiter: ',',
   })
-  if (result.errors.length || result.meta.fields?.join(',') !== fields.join(','))
+  if (
+    result.errors.length ||
+    ![fields.join(','), originalFields.join(',')].includes(result.meta.fields?.join(',') ?? '')
+  )
     throw Error('Use a Daymark finance CSV with the original columns.')
-  return result.data.map((row) => {
+  const rows = result.data.map((row) => {
     const values = Object.fromEntries(
       Object.entries(row)
         .filter(([, v]) => v !== '')
@@ -97,23 +112,24 @@ export function readFinance(csv: string) {
       !['true', 'false'].includes(values.archived ?? '')
     )
       throw Error('Check CSV IDs, amounts and true/false fields.')
-    return schema.parse({
-      version: 1,
-      rows: [
-        {
-          ...values,
-          area: 'Finance',
-          dirty: values.kind === 'Task',
-          amount: Number(values.amount),
-          target: values.target ? Number(values.target) : undefined,
-          done: values.done === 'true',
-          archived: values.archived === 'true',
-          days: values.days?.split('|').map(Number),
-          checks: values.checks?.split('|'),
-        },
-      ],
-    }).rows[0]!
+    if (values.sip && !['true', 'false'].includes(values.sip)) throw Error('Check CSV SIP flags.')
+    return {
+      ...values,
+      ...Object.fromEntries(
+        financeNumbers.filter((k) => values[k] !== undefined).map((k) => [k, Number(values[k])]),
+      ),
+      sip: values.sip === undefined ? undefined : values.sip === 'true',
+      area: 'Finance',
+      dirty: values.kind === 'Task',
+      amount: Number(values.amount),
+      target: values.target ? Number(values.target) : undefined,
+      done: values.done === 'true',
+      archived: values.archived === 'true',
+      days: values.days?.split('|').map(Number),
+      checks: values.checks?.split('|'),
+    }
   })
+  return schema.parse({ version: 1, rows }).rows
 }
 const foods = z.array(z.object({ name: z.string(), kcal: z.number(), fdcId: z.number() }))
 export async function invoke(body: object, service = 'assistant') {

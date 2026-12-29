@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Check, MessageCircle, Plus, Send } from 'lucide-react'
 import { Card, Habits, Records, type Actions } from './dashboard'
+import { Finance } from './finance'
 import {
   areas,
   chatReply,
@@ -9,7 +10,6 @@ import {
   inRange,
   periodName,
   pretty,
-  ratio,
   rupees,
   scheduled,
   shift,
@@ -23,7 +23,7 @@ import {
 } from './model'
 import { advise, download, explain } from './storage'
 
-type Props = Actions & {
+export type Props = Actions & {
   add: (d: Draft) => void
   save: (data: Data) => Promise<boolean>
   live: boolean
@@ -40,108 +40,6 @@ function Measures({ values }: { values: [string, string | number][] }) {
         </div>
       ))}
     </div>
-  )
-}
-function Finance({ data, date, period, edit, save }: Props) {
-  const { rows, reserveTarget } = data
-  const { reserve, income, expense, current } = stats(rows, date, period)
-  const budget = rows.filter((r) => r.kind === 'Budget')
-  const pay = total(
-    budget.filter((r) => r.category === 'Income'),
-    'Budget',
-  )
-  const allocated = total(budget, 'Budget') - pay
-  const holdings = rows.filter((r) => r.kind === 'Holding')
-  const monthly = total(
-    budget.filter((r) => r.category === 'Reserve'),
-    'Budget',
-  )
-  const sip = total(
-    budget.filter((r) => r.category === 'SIP'),
-    'Budget',
-  )
-  const [target, set] = useState(reserveTarget)
-  const gap = Math.max(0, reserveTarget - reserve)
-  return (
-    <>
-      <Measures
-        values={[
-          ['Emergency reserve', rupees(reserve)],
-          ['Still to fund', rupees(gap)],
-          ['Income less spending', rupees(income - expense)],
-          ['Card settlements', rupees(total(current, 'Settlement'))],
-        ]}
-      />
-      <div className="widgets">
-        <Card
-          title="Monthly allocation"
-          action={<span className="tag">{rupees(pay - allocated)} unassigned</span>}
-        >
-          <p>
-            Monthly SIPs <b>{rupees(sip)}</b> · Emergency savings <b>{rupees(monthly)}</b>
-          </p>
-          <div className="allocations">
-            {budget.map((r) => (
-              <button key={r.id} onClick={() => edit(r)}>
-                <span>{r.title}</span>
-                <progress max={pay || 1} value={r.amount} />
-                <b>{rupees(r.amount)}</b>
-              </button>
-            ))}
-          </div>
-          <p>
-            Budgets are plans, not transactions. Log a purchase as Expense and its card payment as
-            Settlement to avoid counting it twice.
-          </p>
-        </Card>
-        <div className="stack">
-          <Card title="Reserve first" action={<b>{ratio(reserve, reserveTarget)}%</b>}>
-            <progress max={reserveTarget} value={Math.max(0, reserve)} />
-            <p>
-              {monthly
-                ? `${Math.ceil(gap / monthly)} more monthly transfers at ${rupees(monthly)} or less.`
-                : 'Set a monthly Reserve budget to forecast your timeline.'}
-            </p>
-            <form
-              className="inline"
-              onSubmit={(e) => {
-                e.preventDefault()
-                void save({ ...data, reserveTarget: target })
-              }}
-            >
-              <label>
-                Target (₹)
-                <input
-                  required
-                  type="number"
-                  min="1"
-                  value={target}
-                  onChange={(e) => set(Number(e.target.value))}
-                />
-              </label>
-              <button className="secondary">Update</button>
-            </form>
-          </Card>
-          <Card title="Portfolio snapshot">
-            <p>
-              Holding cost <b>{rupees(total(holdings, 'Holding'))}</b>
-            </p>
-            <p>
-              Market value{' '}
-              <b>
-                {holdings.length && holdings.every((r) => r.target !== undefined)
-                  ? rupees(holdings.reduce((s, r) => s + r.target!, 0))
-                  : 'Awaiting valuations'}
-              </b>
-            </p>
-            <p>
-              Invested this period <b>{rupees(total(current, 'Investment'))}</b>
-            </p>
-            <small>Update holding snapshots separately from contribution logs.</small>
-          </Card>
-        </div>
-      </div>
-    </>
   )
 }
 export function Planner(props: Props) {
@@ -363,8 +261,19 @@ export function Channel(props: Props & { area: Area; project: string; select: (i
   const latest = weights.at(-1)
   const quick = (kind: Kind) =>
     add({ area, kind, project: kind === 'Idea' ? undefined : project || undefined, date, title: '' })
-  const shortcuts: Record<Area, Kind[]> = {
-    Finance: ['Reserve', 'Expense', 'Investment', 'Budget'],
+  const assistant = (
+    <button className="link" onClick={() => open(!chat)}>
+      <MessageCircle size={16} />
+      {chat ? 'Hide' : 'Ask'} assistant
+    </button>
+  )
+  if (area === 'Finance')
+    return (
+      <Finance {...props} assistant={assistant}>
+        {chat && <Assistant {...props} context={list} />}
+      </Finance>
+    )
+  const shortcuts: Record<Exclude<Area, 'Finance'>, Kind[]> = {
     Business: ['Idea', 'Interview', 'Pilot', 'Customer'],
     Health: ['Meal', 'Workout', 'Weight', 'Sleep'],
     Academic: ['Study', 'Assignment', 'Exam'],
@@ -395,50 +304,43 @@ export function Channel(props: Props & { area: Area; project: string; select: (i
             </button>
           ))}
         </div>
-        <button className="link" onClick={() => open(!chat)}>
-          <MessageCircle size={16} />
-          {chat ? 'Hide' : 'Ask'} assistant
-        </button>
+        {assistant}
       </div>
       {chat && <Assistant key={project} {...props} context={list} />}
-      {area === 'Finance' ? (
-        <Finance {...props} />
-      ) : (
-        <Measures
-          values={
-            area === 'Health'
+      <Measures
+        values={
+          area === 'Health'
+            ? [
+                ['Logged kcal', value('Meal')],
+                ['Workout min', value('Workout')],
+                ['Steps', value('Steps')],
+                [
+                  'Sleep / log',
+                  count('Sleep') ? `${(value('Sleep') / count('Sleep')).toFixed(1)} h` : '—',
+                ],
+              ]
+            : area === 'Business'
               ? [
-                  ['Logged kcal', value('Meal')],
-                  ['Workout min', value('Workout')],
-                  ['Steps', value('Steps')],
-                  [
-                    'Sleep / log',
-                    count('Sleep') ? `${(value('Sleep') / count('Sleep')).toFixed(1)} h` : '—',
-                  ],
+                  ['Interviews', count('Interview')],
+                  ['Pilots', count('Pilot')],
+                  ['Customers', count('Customer')],
+                  ['Revenue less cost', rupees(value('Revenue') - value('Cost'))],
                 ]
-              : area === 'Business'
-                ? [
-                    ['Interviews', count('Interview')],
-                    ['Pilots', count('Pilot')],
-                    ['Customers', count('Customer')],
-                    ['Revenue less cost', rupees(value('Revenue') - value('Cost'))],
-                  ]
-                : [
-                    ['Goal progress', goalProgress(goals) + '%'],
-                    ['Tasks done', `${done} / ${tasks.length}`],
-                    ...((area === 'Academic'
-                      ? [
-                          ['Study hours', value('Study')],
-                          ['Exams', count('Exam')],
-                        ]
-                      : [
-                          ['Practice min', value('Practice')],
-                          ['Applications', count('Application')],
-                        ]) as [string, number][]),
-                  ]
-          }
-        />
-      )}
+              : [
+                  ['Goal progress', goalProgress(goals) + '%'],
+                  ['Tasks done', `${done} / ${tasks.length}`],
+                  ...((area === 'Academic'
+                    ? [
+                        ['Study hours', value('Study')],
+                        ['Exams', count('Exam')],
+                      ]
+                    : [
+                        ['Practice min', value('Practice')],
+                        ['Applications', count('Application')],
+                      ]) as [string, number][]),
+                ]
+        }
+      />
       {area === 'Health' && latest && (
         <Card title="Weight log" action={<b>{latest.amount} kg</b>}>
           <p>

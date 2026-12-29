@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { money, validateLinks } from './ledger'
 
 export const areas = ['Finance', 'Business', 'Health', 'Professional', 'Academic'] as const
 export type Area = (typeof areas)[number]
@@ -10,8 +11,11 @@ export const kinds = {
     'Reserve',
     'Income',
     'Expense',
+    'Refund',
+    'Transfer',
     'Settlement',
     'Investment',
+    'Sale',
     'Saving',
     'Budget',
     'Holding',
@@ -46,6 +50,9 @@ export const stages = [
 export const units: Partial<Record<Kind, string>> = {
   Income: '₹',
   Expense: '₹',
+  Refund: '₹',
+  Transfer: '₹',
+  Sale: '₹',
   Settlement: '₹',
   Reserve: '₹',
   Saving: '₹',
@@ -92,6 +99,18 @@ const entrySchema = z
     notes: z.string().max(12000).default(''),
     category: z.string().default(''),
     amount: z.number().default(0),
+    accountId: z.string().min(1).optional(),
+    toId: z.string().min(1).optional(),
+    holdingId: z.string().min(1).optional(),
+    method: z.string().optional(),
+    limit: z.number().positive().optional(),
+    statementDay: z.number().int().min(1).max(31).optional(),
+    dueDay: z.number().int().min(1).max(31).optional(),
+    quantity: z.number().nonnegative().optional(),
+    price: z.number().nonnegative().optional(),
+    symbol: z.string().trim().toUpperCase().optional(),
+    exchange: z.enum(['NSE', 'BOM']).optional(),
+    sip: z.boolean().optional(),
     target: z.number().nonnegative().optional(),
     priority: z.enum(['High', 'Normal', 'Low']).default('Normal'),
     done: z.boolean().default(false),
@@ -110,6 +129,28 @@ const entrySchema = z
   .superRefine((r, ctx) => {
     const error = (message: string) => ctx.addIssue({ code: 'custom', message })
     if (!options(r.area).includes(r.kind)) error(`Invalid ${r.area} entry: ${r.kind}`)
+    if (
+      r.accountId &&
+      ![
+        'Expense',
+        'Refund',
+        'Transfer',
+        'Settlement',
+        'Income',
+        'Investment',
+        'Sale',
+        'Saving',
+        'Reserve',
+      ].includes(r.kind)
+    )
+      error('Only money movements can be linked to a payment account.')
+    if (r.toId && !['Transfer', 'Settlement'].includes(r.kind)) error('Invalid destination account.')
+    if (r.holdingId && !['Investment', 'Sale'].includes(r.kind)) error('Invalid holding link.')
+    if (r.kind === 'Card' && Boolean(r.statementDay) !== Boolean(r.dueDay))
+      error('Enter both statement and due days.')
+    if (r.kind === 'Holding' && r.quantity === 0 && r.amount > 0)
+      error('Enter opening units or leave units blank for a snapshot.')
+    if (r.holdingId && !r.quantity) error('Enter the number of units traded.')
     if (r.calendar && !r.time) error('A calendar entry needs a date and start time.')
     if (r.kind === 'Goal' && !r.target) error('A goal needs a positive target.')
     if (r.kind === 'Review' && (r.amount < 1 || r.amount > 5)) error('Rate your review from 1 to 5.')
@@ -141,6 +182,12 @@ export const schema = z
     reserveTarget: z.number().positive().default(100000),
   })
   .superRefine(({ rows }, ctx) => {
+    try {
+      validateLinks(rows)
+    } catch (error) {
+      if (!(error instanceof Error)) throw error
+      ctx.addIssue({ code: 'custom', message: error.message })
+    }
     const ids = new Set(rows.map((r) => r.id))
     const scheduledIds = rows.flatMap((r) => (r.calendar ? [r.calendar.id] : []))
     if (new Set(scheduledIds).size !== scheduledIds.length)
@@ -216,7 +263,7 @@ export function stats(rows: Entry[], date: string, period: Period) {
   const tasks = current.filter(actionable)
   const done = tasks.filter((r) => r.done).length
   const income = total(current, 'Income'),
-    expense = total(current, 'Expense')
+    expense = money(total(current, 'Expense') - total(current, 'Refund'))
   const goals = rows.filter((r) => r.kind === 'Goal' && !r.archived)
   const reserve = total(
     rows.filter((r) => r.date <= span.end),

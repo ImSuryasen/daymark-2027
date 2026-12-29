@@ -15,6 +15,8 @@ import {
   type Kind,
 } from './model'
 import { explain, lookup } from './storage'
+import { amountLabel, FinanceFields } from './finance-fields'
+import { references } from './ledger'
 
 export function Editor({
   draft,
@@ -46,18 +48,47 @@ export function Editor({
   const hasOwnTime = task || kind === 'Habit'
   const schedule = { date: r.date, time: r.calendar ? r.time : undefined, calendar: r.calendar }
   const unit = units[kind]
+  const financial = r.area === 'Finance' && unit?.startsWith('₹')
+  const linked = !!r.id && rows.some((row) => references(row, r.id!))
+  const asset = kind === 'Card' || kind === 'Account' || kind === 'Holding'
+  const spend = kind === 'Expense' || kind === 'Refund'
   const choices =
     kind === 'Idea'
       ? stages
       : kind === 'Budget'
         ? ['Income', 'Living', 'Reserve', 'SIP', 'Travel', 'Family', 'Business', 'Wedding', 'Buffer']
-        : Array.from(
-            new Set(
-              rows
-                .filter((e) => e.kind === kind && e.area === r.area && e.category)
-                .map((e) => e.category),
-            ),
-          )
+        : spend
+          ? [
+              ...new Set([
+                'Groceries',
+                'Dining',
+                'Transport',
+                'Rent',
+                'Shopping',
+                'Health',
+                'Entertainment',
+                'Utilities',
+                'Travel',
+                'Family',
+                'Other',
+                ...rows
+                  .filter((e) => e.kind === 'Budget' && e.category === 'Living')
+                  .map((e) => e.title),
+                ...rows
+                  .filter((e) => e.kind === 'Expense' || e.kind === 'Refund')
+                  .map((e) => e.category)
+                  .filter(Boolean),
+              ]),
+            ]
+          : kind === 'Holding'
+            ? ['Stocks', 'Mutual funds', 'ETF', 'Gold', 'Fixed deposit', 'Bonds', 'Other']
+            : Array.from(
+                new Set(
+                  rows
+                    .filter((e) => e.kind === kind && e.area === r.area && e.category)
+                    .map((e) => e.category),
+                ),
+              )
   const search = async () => {
     wait(true)
     report('')
@@ -151,7 +182,13 @@ export function Editor({
         </label>
       )}
       <label className="full">
-        {kind === 'Meal' ? 'Food or ingredient' : 'Title'}
+        {kind === 'Meal'
+          ? 'Food or ingredient'
+          : asset
+            ? `${kind} name`
+            : spend
+              ? 'Merchant or description'
+              : 'Title'}
         <input
           autoFocus
           required
@@ -216,12 +253,18 @@ export function Editor({
           </label>
         </>
       )}
-      {unit && (
+      {unit && kind !== 'Saving' && kind !== 'Reserve' && (
         <label>
-          {kind === 'Goal' ? 'Current progress' : kind === 'Review' ? 'Rating (1–5)' : `Value (${unit})`}
+          {kind === 'Goal'
+            ? 'Current progress'
+            : kind === 'Review'
+              ? 'Rating (1–5)'
+              : financial
+                ? amountLabel(kind)
+                : `Value (${unit})`}
           <input
             type="number"
-            step="any"
+            step={financial ? '0.01' : 'any'}
             min={
               ['Saving', 'Reserve', 'Account', 'Metric'].includes(kind)
                 ? undefined
@@ -238,7 +281,8 @@ export function Editor({
           />
         </label>
       )}
-      {['Goal', 'Holding'].includes(kind) && (
+      {financial && <FinanceFields key={kind} r={r} rows={rows} patch={patch} />}
+      {(kind === 'Goal' || (kind === 'Holding' && r.quantity === undefined && r.id)) && (
         <label>
           {kind === 'Goal' ? 'Target' : 'Market value (₹, optional)'}
           <input
@@ -256,11 +300,13 @@ export function Editor({
       <label>
         {r.calendar
           ? 'Start date'
-          : task || kind === 'Goal' || kind === 'Card'
+          : task || kind === 'Goal' || (kind === 'Card' && !!r.id && !r.statementDay)
             ? 'Due date'
-            : kind === 'Habit'
-              ? 'Starts'
-              : 'Date'}
+            : asset
+              ? 'Opening date'
+              : kind === 'Habit'
+                ? 'Starts'
+                : 'Date'}
         <input type="date" required value={r.date} onChange={(e) => patch({ date: e.target.value })} />
       </label>
       {(hasOwnTime || r.calendar) && (
@@ -392,11 +438,18 @@ export function Editor({
       <label>
         {kind === 'Idea'
           ? 'Stage'
-          : kind === 'Goal' || kind === 'Metric'
-            ? 'Unit or category'
-            : 'Category'}
+          : kind === 'Saving'
+            ? 'Savings pot'
+            : kind === 'Holding'
+              ? 'Asset class'
+              : kind === 'Budget'
+                ? 'Allocation group'
+                : kind === 'Goal' || kind === 'Metric'
+                  ? 'Unit or category'
+                  : 'Category'}
         <input
           list="categories"
+          required={kind === 'Saving' && !r.id}
           value={r.category ?? ''}
           onChange={(e) => patch({ category: e.target.value })}
         />
@@ -449,11 +502,6 @@ export function Editor({
           for the priority transfer.
         </p>
       )}
-      {kind === 'Reserve' && (
-        <p className="full">
-          Enter an opening balance or transfer, negative for withdrawals. This is not an expense.
-        </p>
-      )}
       <label className="full">
         Notes
         <textarea
@@ -473,7 +521,7 @@ export function Editor({
           Completed
         </label>
       )}
-      {kind === 'Goal' && (
+      {(kind === 'Goal' || (asset && r.id)) && (
         <label className="inline">
           <input
             type="checkbox"
@@ -482,6 +530,12 @@ export function Editor({
           />
           Archived
         </label>
+      )}
+      {asset && linked && (
+        <small className="full">
+          Linked transactions exist. Archive to hide this from new entries while keeping balances and
+          history. Delete only after reassigning all links.
+        </small>
       )}
       {r.remote && (
         <button
@@ -495,7 +549,12 @@ export function Editor({
       {error && <p className="error full">{error}</p>}
       <div className="row full">
         {r.id ? (
-          <button type="button" className="danger" disabled={busy} onClick={() => remove(r.id!)}>
+          <button
+            type="button"
+            className="danger"
+            disabled={busy || linked}
+            onClick={() => remove(r.id!)}
+          >
             <Trash2 size={16} /> Delete
           </button>
         ) : (
