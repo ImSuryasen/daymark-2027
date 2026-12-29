@@ -50,11 +50,7 @@ const titles = {
 }
 const logo = (
   <div className="brand">
-    <span className="mark">
-      <i />
-      <i />
-      <i />
-    </span>
+    <img className="mark" src="./daymark.svg" width="36" height="36" alt="" />
     Daymark <em>27</em>
   </div>
 )

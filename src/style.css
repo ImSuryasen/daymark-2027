@@ -217,27 +217,7 @@ aside {
   margin-left: -3px;
 }
 .mark {
-  width: 31px;
-  height: 31px;
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  padding: 3px 1px;
-  transform: skew(-13deg);
-}
-.mark i {
-  width: 7px;
-  height: 56%;
-  border-radius: 8px;
-  background: #68c5a6;
-}
-.mark i:nth-child(2) {
-  height: 100%;
-  background: #c1f5cb;
-}
-.mark i:last-child {
-  height: 76%;
-  background: #86dfbd;
+  margin: -2.5px;
 }
 nav small {
   text-transform: uppercase;
