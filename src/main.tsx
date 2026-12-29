@@ -21,6 +21,7 @@ import {
 import {
   areas,
   empty,
+  kinds,
   periods,
   range,
   schema,
@@ -324,6 +325,25 @@ function Shell({ owner }: { owner: string | null }) {
     }
   }
   const area = page === 'Overview' || page === 'Planner' || page === 'Settings' ? undefined : page
+  function addEntry() {
+    const selectedArea = area ?? 'Finance'
+    const kind =
+      page === 'Planner'
+        ? 'Task'
+        : selectedArea === 'Business' && project
+          ? 'Lead'
+          : selectedArea === 'Finance' &&
+              !rows.some((r) => (r.kind === 'Account' || r.kind === 'Card') && !r.archived)
+            ? 'Account'
+            : kinds[selectedArea][0]
+    edit({
+      area: selectedArea,
+      kind,
+      title: '',
+      date,
+      project: selectedArea === 'Business' ? project || undefined : undefined,
+    })
+  }
   const change = (r: Entry) => commit([{ ...r, dirty: r.kind === 'Task' }])
   const props = { data, date, period, edit, change, go, add: edit, save: persist, live, busy }
   const nav = (p: Page) => {
@@ -401,19 +421,7 @@ function Shell({ owner }: { owner: string | null }) {
               {live ? <Cloud size={15} /> : <i />}
               {busy ? 'Saving…' : live ? 'Cloud workspace' : 'Local preview'}
             </button>
-            <button
-              className="primary"
-              disabled={busy}
-              onClick={() =>
-                edit({
-                  area: area ?? 'Finance',
-                  kind: page === 'Finance' ? 'Expense' : 'Task',
-                  title: '',
-                  date,
-                  project: area === 'Business' ? project || undefined : undefined,
-                })
-              }
-            >
+            <button className="primary" disabled={busy} onClick={addEntry}>
               <Plus size={17} /> Add entry
             </button>
           </div>
@@ -481,10 +489,7 @@ function Shell({ owner }: { owner: string | null }) {
           {!rows.length && page === 'Overview' && (
             <Card title="Start your year">
               <p>Your planner is empty. Add an entry in any area to get started.</p>
-              <button
-                className="primary"
-                onClick={() => edit({ area: 'Finance', kind: 'Task', title: '', date })}
-              >
+              <button className="primary" onClick={addEntry}>
                 Add first entry
               </button>
             </Card>

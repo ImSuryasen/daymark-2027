@@ -8,12 +8,14 @@ import {
   entry,
   goalProgress,
   inRange,
+  kindLabels,
   periodName,
   pretty,
   rupees,
   scheduled,
   shift,
   stats,
+  studyHours,
   total,
   type Area,
   type Data,
@@ -58,7 +60,7 @@ export function Planner(props: Props) {
       }
     }
   }
-  const summary = `${done}/${tasks.length} tasks · ${checked}/${expected} habit checks · ${rupees(expense)} spent · ${total(current, 'Workout')} active min · ${total(current, 'Study')} study hours`
+  const summary = `${done}/${tasks.length} tasks · ${checked}/${expected} habit checks · ${rupees(expense)} spent · ${total(current, 'Workout')} active min · ${studyHours(current)} study hours`
   function create(kind: 'Plan' | 'Review') {
     add({
       kind,
@@ -98,7 +100,7 @@ export function Planner(props: Props) {
         values={[
           ['Tasks done', `${done} / ${tasks.length}`],
           ['Habit checks', `${checked} / ${expected}`],
-          ['Study hours', total(current, 'Study')],
+          ['Study hours', studyHours(current)],
           ['Workout minutes', total(current, 'Workout')],
         ]}
       />
@@ -274,10 +276,10 @@ export function Channel(props: Props & { area: Area; project: string; select: (i
       </Finance>
     )
   const shortcuts: Record<Exclude<Area, 'Finance'>, Kind[]> = {
-    Business: ['Idea', 'Interview', 'Pilot', 'Customer'],
-    Health: ['Meal', 'Workout', 'Weight', 'Sleep'],
-    Academic: ['Study', 'Assignment', 'Exam'],
-    Professional: ['Practice', 'Application', 'Publication'],
+    Business: ['Idea', 'Lead', 'Interview', 'Pilot', 'Customer'],
+    Health: ['Meal', 'Water', 'Workout', 'Weight', 'Sleep'],
+    Academic: ['Study', 'Revision', 'Assignment', 'Exam'],
+    Professional: ['Practice', 'Application', 'Job interview', 'Publication'],
   }
   return (
     <>
@@ -300,7 +302,7 @@ export function Channel(props: Props & { area: Area; project: string; select: (i
           {shortcuts[area].map((k) => (
             <button key={k} className="secondary" onClick={() => quick(k)}>
               <Plus size={14} />
-              {k}
+              {kindLabels[k] ?? k}
             </button>
           ))}
         </div>
@@ -331,7 +333,7 @@ export function Channel(props: Props & { area: Area; project: string; select: (i
                   ['Tasks done', `${done} / ${tasks.length}`],
                   ...((area === 'Academic'
                     ? [
-                        ['Study hours', value('Study')],
+                        ['Study hours', studyHours(current)],
                         ['Exams', count('Exam')],
                       ]
                     : [

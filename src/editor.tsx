@@ -1,10 +1,16 @@
 import { useState } from 'react'
 import { Search, Trash2 } from 'lucide-react'
 import {
+  actionable,
   areas,
   entry,
+  isBillReminder,
+  isScheduledEvent,
+  kindLabels,
+  kinds,
   newCalendarId,
   options,
+  planningKinds,
   periods,
   shift,
   stages,
@@ -44,9 +50,28 @@ export function Editor({
   const [loading, wait] = useState(false)
   const patch = (values: Partial<Draft>) => set({ ...r, ...values })
   const kind = r.kind
-  const task = ['Task', 'Assignment', 'Exam'].includes(kind)
+  const task = actionable(r)
   const hasOwnTime = task || kind === 'Habit'
   const schedule = { date: r.date, time: r.calendar ? r.time : undefined, calendar: r.calendar }
+  const typeOption = (k: Kind) => (
+    <option key={k} value={k}>
+      {kindLabels[k] ?? k}
+    </option>
+  )
+  function changeType(area: Draft['area'], next: Kind) {
+    report('')
+    setRepeat(1)
+    setInterval(7)
+    setCalories(undefined)
+    show([])
+    set({
+      area,
+      kind: next,
+      project: area === 'Business' && next !== 'Idea' ? r.project : undefined,
+      title: r.title,
+      ...schedule,
+    })
+  }
   const unit = units[kind]
   const financial = r.area === 'Finance' && unit?.startsWith('₹')
   const linked = !!r.id && rows.some((row) => references(row, r.id!))
@@ -131,11 +156,13 @@ export function Editor({
           value={r.area}
           onChange={(e) => {
             const area = areas[e.target.selectedIndex]!
-            set(
-              options(area).includes(kind)
-                ? { ...r, area, project: undefined }
-                : { area, kind: 'Task', title: r.title, ...schedule },
-            )
+            if (
+              options(area).includes(kind) ||
+              (kind === draft.kind && (kind === 'Plan' || kind === 'Review'))
+            ) {
+              set({ ...r, area, project: undefined })
+              report('')
+            } else changeType(area, kinds[area][0])
           }}
         >
           {areas.map((a) => (
@@ -148,19 +175,13 @@ export function Editor({
         <select
           disabled={!!r.id}
           value={kind}
-          onChange={(e) =>
-            set({
-              area: r.area,
-              project: e.target.value === 'Idea' ? undefined : r.project,
-              kind: e.target.value as Kind,
-              title: r.title,
-              ...schedule,
-            })
-          }
+          onChange={(e) => changeType(r.area, e.target.value as Kind)}
         >
-          {options(r.area).map((k) => (
-            <option key={k}>{k}</option>
-          ))}
+          <optgroup label={r.area}>{kinds[r.area].map(typeOption)}</optgroup>
+          <optgroup label="Planning">
+            {planningKinds[r.area].map(typeOption)}
+            {!options(r.area).includes(kind) && typeOption(kind)}
+          </optgroup>
         </select>
       </label>
       {r.area === 'Business' && kind !== 'Idea' && (
@@ -186,9 +207,11 @@ export function Editor({
           ? 'Food or ingredient'
           : asset
             ? `${kind} name`
-            : spend
-              ? 'Merchant or description'
-              : 'Title'}
+            : kind === 'Body measurement'
+              ? 'Measurement name (e.g. waist)'
+              : spend
+                ? 'Merchant or description'
+                : 'Title'}
         <input
           autoFocus
           required
@@ -259,9 +282,11 @@ export function Editor({
             ? 'Current progress'
             : kind === 'Review'
               ? 'Rating (1–5)'
-              : financial
-                ? amountLabel(kind)
-                : `Value (${unit})`}
+              : isBillReminder(kind)
+                ? 'Expected amount (₹)'
+                : financial
+                  ? amountLabel(kind)
+                  : `Value (${unit})`}
           <input
             type="number"
             step={financial ? '0.01' : 'any'}
@@ -272,7 +297,7 @@ export function Editor({
                   ? 1
                   : 0
             }
-            max={kind === 'Review' ? 5 : undefined}
+            max={kind === 'Review' ? 5 : kind === 'Grade' ? 100 : undefined}
             required
             value={r.amount ?? ''}
             onChange={(e) =>
@@ -282,6 +307,12 @@ export function Editor({
         </label>
       )}
       {financial && <FinanceFields key={kind} r={r} rows={rows} patch={patch} />}
+      {isBillReminder(kind) && (
+        <small className="full">
+          One reminder for this due date. Completing it does not move money. Log the actual expense or
+          card payment separately.
+        </small>
+      )}
       {(kind === 'Goal' || (kind === 'Holding' && r.quantity === undefined && r.id)) && (
         <label>
           {kind === 'Goal' ? 'Target' : 'Market value (₹, optional)'}
@@ -300,13 +331,15 @@ export function Editor({
       <label>
         {r.calendar
           ? 'Start date'
-          : task || kind === 'Goal' || (kind === 'Card' && !!r.id && !r.statementDay)
-            ? 'Due date'
-            : asset
-              ? 'Opening date'
-              : kind === 'Habit'
-                ? 'Starts'
-                : 'Date'}
+          : isScheduledEvent(kind)
+            ? 'Event date'
+            : task || kind === 'Goal' || (kind === 'Card' && !!r.id && !r.statementDay)
+              ? 'Due date'
+              : asset
+                ? 'Opening date'
+                : kind === 'Habit'
+                  ? 'Starts'
+                  : 'Date'}
         <input type="date" required value={r.date} onChange={(e) => patch({ date: e.target.value })} />
       </label>
       {(hasOwnTime || r.calendar) && (

@@ -1,9 +1,54 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { areas, empty, entry, options, range, reservePlan, schema, scheduled, stats } from './model.ts'
+import {
+  areas,
+  empty,
+  entry,
+  options,
+  range,
+  reservePlan,
+  schema,
+  scheduled,
+  stats,
+  studyHours,
+} from './model.ts'
 import { financeCSV, readFinance } from './storage.ts'
 
 const base = { area: 'Finance', date: '2027-01-01', title: 'Example' } as const
+test('the editor limits new entries by area without rejecting older planning records', () => {
+  assert.ok(options('Business').includes('Lead'))
+  assert.ok(!options('Business').includes('Habit'))
+  assert.ok(!options('Health').includes('Lead'))
+  assert.throws(() => entry({ ...base, area: 'Health', kind: 'Lead' }), /Invalid Health entry/)
+  const habit = entry({ ...base, area: 'Business', kind: 'Habit', days: [1, 3] })
+  assert.deepEqual(schema.parse({ version: 1, rows: [habit] }).rows, [habit])
+})
+test('bill reminders are actionable but never count as expenses, even when completed', () => {
+  const rows = [
+    entry({ ...base, kind: 'Bill', amount: 2000 }),
+    entry({ ...base, kind: 'Subscription', amount: 500, done: true }),
+    entry({ ...base, kind: 'Expense', amount: 500 }),
+  ]
+  const period = stats(readFinance(financeCSV(rows)), base.date, 'Month')
+  assert.equal(period.expense, 500)
+  assert.equal(period.tasks.length, 2)
+  assert.equal(period.done, 1)
+})
+test('academic revision contributes to study time, quizzes to deadlines and grades stay within 100%', () => {
+  const academic = { ...base, area: 'Academic' } as const
+  const rows = [
+    entry({ ...academic, kind: 'Revision', amount: 1.5 }),
+    entry({ ...academic, kind: 'Study', amount: 2 }),
+    entry({ ...academic, kind: 'Quiz' }),
+    entry({ ...academic, kind: 'Grade', amount: 90 }),
+  ]
+  assert.equal(studyHours(rows), 3.5)
+  assert.deepEqual(
+    stats(rows, base.date, 'Day').tasks.map((r) => r.kind),
+    ['Quiz'],
+  )
+  assert.throws(() => entry({ ...academic, kind: 'Grade', amount: 101 }), /grade/)
+})
 test('every area and entry type supports calendar opt-in with a required start time', () => {
   for (const area of areas) {
     for (const kind of options(area)) {

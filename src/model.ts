@@ -5,30 +5,61 @@ export const areas = ['Finance', 'Business', 'Health', 'Professional', 'Academic
 export type Area = (typeof areas)[number]
 export const periods = ['Day', 'Week', 'Month', 'Year'] as const
 export type Period = (typeof periods)[number]
-const common = ['Task', 'Goal', 'Habit', 'Plan', 'Review', 'Metric', 'Note'] as const
+const planning = ['Task', 'Goal', 'Habit', 'Plan', 'Review', 'Metric', 'Note'] as const
+export const planningKinds = {
+  Finance: ['Goal', 'Task', 'Plan', 'Review'],
+  Business: ['Task', 'Goal', 'Metric'],
+  Health: ['Habit', 'Goal', 'Task'],
+  Professional: ['Task', 'Goal', 'Note'],
+  Academic: ['Task', 'Goal', 'Plan'],
+} as const satisfies Record<Area, readonly (typeof planning)[number][]>
 export const kinds = {
   Finance: [
-    'Reserve',
-    'Income',
     'Expense',
+    'Income',
     'Refund',
     'Transfer',
     'Settlement',
+    'Bill',
+    'Subscription',
     'Investment',
     'Sale',
     'Saving',
+    'Reserve',
     'Budget',
     'Holding',
     'Account',
     'Card',
   ],
-  Business: ['Idea', 'Interview', 'Prototype', 'Pilot', 'Customer', 'Revenue', 'Cost'],
-  Health: ['Meal', 'Weight', 'Steps', 'Sleep', 'Workout'],
-  Professional: ['Practice', 'Project', 'Application', 'Networking', 'Publication'],
-  Academic: ['Study', 'Course', 'Assignment', 'Exam', 'Project'],
+  Business: [
+    'Idea',
+    'Lead',
+    'Interview',
+    'Prototype',
+    'Pilot',
+    'Milestone',
+    'Product launch',
+    'Customer',
+    'Customer feedback',
+    'Revenue',
+    'Cost',
+  ],
+  Health: ['Meal', 'Water', 'Weight', 'Body measurement', 'Steps', 'Sleep', 'Workout', 'Appointment'],
+  Professional: [
+    'Practice',
+    'Project',
+    'Meeting',
+    'Application',
+    'Job interview',
+    'Certification',
+    'Networking',
+    'Publication',
+    'Achievement',
+  ],
+  Academic: ['Study', 'Course', 'Lecture', 'Revision', 'Assignment', 'Quiz', 'Exam', 'Grade', 'Project'],
 } as const
 const kind = z.enum([
-  ...common,
+  ...planning,
   ...kinds.Finance,
   ...kinds.Business,
   ...kinds.Health,
@@ -36,7 +67,27 @@ const kind = z.enum([
   ...kinds.Academic,
 ])
 export type Kind = z.infer<typeof kind>
-export const options = (area: Area): readonly Kind[] => [...common, ...kinds[area]]
+export const options = (area: Area): readonly Kind[] => [...kinds[area], ...planningKinds[area]]
+export const kindLabels: Partial<Record<Kind, string>> = {
+  Investment: 'Buy / SIP',
+  Settlement: 'Card payment',
+  Reserve: 'Reserve transfer',
+  Saving: 'Savings transfer',
+  Sale: 'Sell',
+  Account: 'Bank account',
+  Card: 'Credit card',
+  Bill: 'Scheduled bill',
+  Interview: 'Customer interview',
+  Water: 'Water intake',
+  Revision: 'Revision session',
+}
+export const isBillReminder = (k: Kind) => k === 'Bill' || k === 'Subscription'
+export const isScheduledEvent = (k: Kind) =>
+  ['Product launch', 'Appointment', 'Job interview', 'Meeting', 'Lecture'].includes(k)
+export const actionable = (r: { kind: Kind }) =>
+  isScheduledEvent(r.kind) ||
+  isBillReminder(r.kind) ||
+  ['Task', 'Assignment', 'Exam', 'Quiz', 'Milestone'].includes(r.kind)
 export const stages = [
   'Discovery',
   'Validation',
@@ -61,14 +112,20 @@ export const units: Partial<Record<Kind, string>> = {
   Holding: '₹ cost',
   Account: '₹',
   Card: '₹ due',
+  Bill: '₹',
+  Subscription: '₹',
   Revenue: '₹',
   Cost: '₹',
   Meal: 'kcal',
+  Water: 'ml',
+  'Body measurement': 'cm',
   Weight: 'kg',
   Steps: 'steps',
   Sleep: 'hours',
   Workout: 'min',
   Study: 'hours',
+  Revision: 'hours',
+  Grade: '%',
   Practice: 'min',
   Metric: 'units',
   Goal: 'progress',
@@ -128,7 +185,9 @@ const entrySchema = z
   })
   .superRefine((r, ctx) => {
     const error = (message: string) => ctx.addIssue({ code: 'custom', message })
-    if (!options(r.area).includes(r.kind)) error(`Invalid ${r.area} entry: ${r.kind}`)
+    // Older records and the planner's dedicated Plan/Review actions support every area.
+    if (!planning.some((k) => k === r.kind) && !kinds[r.area].some((k) => k === r.kind))
+      error(`Invalid ${r.area} entry: ${r.kind}`)
     if (
       r.accountId &&
       ![
@@ -154,6 +213,7 @@ const entrySchema = z
     if (r.calendar && !r.time) error('A calendar entry needs a date and start time.')
     if (r.kind === 'Goal' && !r.target) error('A goal needs a positive target.')
     if (r.kind === 'Review' && (r.amount < 1 || r.amount > 5)) error('Rate your review from 1 to 5.')
+    if (r.kind === 'Grade' && r.amount > 100) error('Enter a grade between 0 and 100%.')
     if (r.amount < 0 && !['Reserve', 'Saving', 'Account', 'Metric'].includes(r.kind))
       error('Enter a non-negative value.')
     if (r.end && r.end < r.date) error('End date must follow the start date.')
@@ -254,7 +314,7 @@ export const total = (rows: Entry[], kind: Kind) =>
   rows.reduce((a, r) => a + (r.kind === kind ? r.amount : 0), 0)
 export const ratio = (a: number, b: number) =>
   b ? Math.min(100, Math.max(0, Math.round((a / b) * 100))) : 0
-export const actionable = (r: Entry) => ['Task', 'Assignment', 'Exam'].includes(r.kind)
+export const studyHours = (rows: Entry[]) => total(rows, 'Study') + total(rows, 'Revision')
 export const scheduled = (r: Entry, d: string) =>
   r.kind === 'Habit' && d >= r.date && (!r.end || d <= r.end) && r.days.includes(day(d))
 export function stats(rows: Entry[], date: string, period: Period) {

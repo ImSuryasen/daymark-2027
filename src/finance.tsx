@@ -25,6 +25,7 @@ import { Card, CashFlow, Records } from './dashboard'
 import { ledger, money, references, runningBalances } from './ledger'
 import {
   inRange,
+  kindLabels as names,
   pretty,
   range,
   ratio,
@@ -61,16 +62,7 @@ const shortcuts: Record<Tab, Kind[]> = {
   Emergency: ['Reserve'],
   Savings: ['Saving'],
   Budgets: ['Budget'],
-  Planning: ['Goal', 'Plan', 'Review', 'Task'],
-}
-const names: Partial<Record<Kind, string>> = {
-  Investment: 'Buy / SIP',
-  Settlement: 'Card payment',
-  Reserve: 'Reserve transfer',
-  Saving: 'Savings transfer',
-  Sale: 'Sell',
-  Account: 'Bank account',
-  Card: 'Credit card',
+  Planning: ['Bill', 'Subscription', 'Goal', 'Plan', 'Review', 'Task'],
 }
 const movements: Kind[] = [
   'Expense',
@@ -1193,7 +1185,7 @@ export function Finance(props: Props & { assistant: ReactNode; children: ReactNo
           <Card
             title={
               tab === 'Planning'
-                ? 'Financial goals & plans'
+                ? 'Bills, goals & plans'
                 : tab === 'Accounts & cards'
                   ? 'Account activity'
                   : `${tab} history`

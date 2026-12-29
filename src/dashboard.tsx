@@ -17,7 +17,10 @@ import {
   CheckCheck,
 } from 'lucide-react'
 import {
+  actionable,
   areas,
+  isBillReminder,
+  kindLabels,
   goalProgress,
   pretty,
   range,
@@ -270,7 +273,7 @@ export function Records({
     : rows.filter(
         (r) =>
           (!filter || filter === r.kind) &&
-          [r.title, r.category, r.notes, r.area, r.date]
+          [r.title, r.category, r.notes, r.area, r.date, kindLabels[r.kind] ?? r.kind]
             .join(' ')
             .toLowerCase()
             .includes(query.toLowerCase()),
@@ -288,7 +291,9 @@ export function Records({
             {Array.from(new Set(rows.map((r) => r.kind)))
               .sort()
               .map((k) => (
-                <option key={k}>{k}</option>
+                <option key={k} value={k}>
+                  {kindLabels[k] ?? k}
+                </option>
               ))}
           </select>
           <small>{list.length} entries</small>
@@ -307,7 +312,7 @@ export function Records({
           </thead>
           <tbody>
             {list.slice(0, limit).map((r) => {
-              const task = ['Task', 'Assignment', 'Exam'].includes(r.kind)
+              const task = actionable(r)
               return (
                 <tr key={r.id}>
                   <td>
@@ -334,7 +339,7 @@ export function Records({
                       </button>
                     </div>
                   </td>
-                  {!compact && <td>{r.kind}</td>}
+                  {!compact && <td>{kindLabels[r.kind] ?? r.kind}</td>}
                   <td>
                     {pretty(r.date)}
                     {r.date.slice(0, 4) !== '2027' && ` ${r.date.slice(0, 4)}`}
@@ -344,6 +349,7 @@ export function Records({
                     </small>
                   </td>
                   <td>
+                    {isBillReminder(r.kind) && <small>{rupees(r.amount)}</small>}
                     {task ? (
                       <span className={'pill ' + r.priority}>{r.done ? 'Done' : r.priority}</span>
                     ) : units[r.kind]?.startsWith('₹') ? (
