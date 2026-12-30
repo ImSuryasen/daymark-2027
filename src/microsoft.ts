@@ -78,10 +78,24 @@ async function connect(owner: string, scope: string) {
       },
       body: body ?? null,
     })
-    if (!response.ok)
+    if (!response.ok) {
+      const operation = !todo
+        ? 'OneDrive'
+        : method === 'POST'
+          ? 'Create task'
+          : method === 'PATCH'
+            ? 'Update task'
+            : url.includes('/tasks')
+              ? 'Read tasks'
+              : 'Find Tasks list'
+      const details = response.headers.get('content-type')?.includes('application/json')
+        ? (await response.json()).error
+        : null
+      const reason = [details?.code, details?.message].filter(Boolean).join(': ')
       throw Error(
-        `Microsoft ${response.status}: ${response.statusText}. Check consent and retry from Settings & data.`,
+        `${operation} (Microsoft ${response.status}): ${reason || response.statusText || 'Request failed'}`,
       )
+    }
     return response
   }
 }

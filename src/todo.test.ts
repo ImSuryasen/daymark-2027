@@ -24,10 +24,7 @@ test('To Do dates and reminders are independent of the reporting date', () => {
   assert.equal(plain.isReminderOn, false)
   assert.match(plain.body.content, /Weekly shop/)
   assert.match(plain.body.content, /123\.45/)
-  assert.match(
-    taskBody({ ...selected, notes: '<test> & more' }, titles).body.content,
-    /&lt;test&gt; &amp; more/,
-  )
+  assert.equal(plain.body.contentType, 'text')
   assert.equal(plain.importance, 'high')
   const dated = taskBody({ ...selected, dueDate: '2027-02-15' }, titles)
   assert.equal(dated.dueDateTime?.dateTime, '2027-02-15T00:00:00')
@@ -55,7 +52,7 @@ test('checked entries go to the built-in Tasks list once; only linked completion
     },
   ]
   const graph: Graph = async (path, method = 'GET', body) => {
-    if (path.startsWith('/me/todo/lists?'))
+    if (path === '/me/todo/lists')
       return Response.json({
         value: [{ id: 'custom', displayName: 'Tasks', wellknownListName: 'none' }],
         '@odata.nextLink': '/page2',

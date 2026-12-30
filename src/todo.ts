@@ -20,7 +20,7 @@ async function* collection(graph: Graph, path: string) {
 }
 
 async function tasksPath(graph: Graph) {
-  for await (const item of collection(graph, '/me/todo/lists?$select=id,wellknownListName')) {
+  for await (const item of collection(graph, '/me/todo/lists')) {
     const current = list.parse(item)
     if (current.wellknownListName === 'defaultList')
       return `/me/todo/lists/${encodeURIComponent(current.id)}/tasks`
@@ -29,13 +29,6 @@ async function tasksPath(graph: Graph) {
 }
 
 const tag = (r: Entry) => `[Daymark:${encodeURIComponent(r.id)}]`
-function html(text: string) {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replace(/\r?\n/g, '<br>')
-}
 const when = (date: string, time: string) => ({
   dateTime: `${date}T${time}:00`,
   timeZone: 'India Standard Time',
@@ -77,7 +70,7 @@ export function taskBody(r: Entry, titles: Map<string, string>, updating = false
   const clear = updating ? null : undefined
   return {
     title: r.title,
-    body: { contentType: 'html', content: html(lines.filter(Boolean).join('\n')) },
+    body: { contentType: 'text', content: lines.filter(Boolean).join('\n') },
     importance: r.priority.toLowerCase(),
     status: r.done ? 'completed' : 'notStarted',
     dueDateTime: r.dueDate ? when(r.dueDate, '00:00') : clear,
@@ -122,11 +115,8 @@ export async function syncTasks(rows: Entry[], graph: Graph, pull = true) {
     let saved = remote
     if (!remote || r.dirty) {
       const url = remote ? `${path}/${encodeURIComponent(remote.id)}` : path
-      const response = await graph(
-        url,
-        remote ? 'PATCH' : 'POST',
-        JSON.stringify(taskBody({ ...r, done }, titles, !!remote)),
-      )
+      const payload = taskBody({ ...r, done }, titles, !!remote)
+      const response = await graph(url, remote ? 'PATCH' : 'POST', JSON.stringify(payload))
       saved = task.parse(await (response.status === 204 ? await graph(url) : response).json())
     }
     if (saved && (r.dirty || !r.remote || r.done !== done || r.synced !== saved.lastModifiedDateTime)) {
