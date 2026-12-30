@@ -71,7 +71,7 @@ const originalFields = [
   'synced',
 ] as const
 const financeNumbers = ['limit', 'statementDay', 'dueDay', 'quantity', 'price'] as const
-const fields = [
+const ledgerFields = [
   ...originalFields,
   'accountId',
   'toId',
@@ -82,6 +82,7 @@ const fields = [
   'sip',
   ...financeNumbers,
 ] as const
+const fields = [...ledgerFields, 'dueDate'] as const
 export function financeCSV(rows: Entry[]) {
   const data = rows
     .filter((r) => r.area === 'Finance')
@@ -96,7 +97,9 @@ export function readFinance(csv: string) {
   })
   if (
     result.errors.length ||
-    ![fields.join(','), originalFields.join(',')].includes(result.meta.fields?.join(',') ?? '')
+    ![fields.join(','), ledgerFields.join(','), originalFields.join(',')].includes(
+      result.meta.fields?.join(',') ?? '',
+    )
   )
     throw Error('Use a Daymark finance CSV with the original columns.')
   const rows = result.data.map((row) => {
@@ -120,7 +123,6 @@ export function readFinance(csv: string) {
       ),
       sip: values.sip === undefined ? undefined : values.sip === 'true',
       area: 'Finance',
-      dirty: values.kind === 'Task',
       amount: Number(values.amount),
       target: values.target ? Number(values.target) : undefined,
       done: values.done === 'true',

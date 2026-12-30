@@ -41,6 +41,7 @@ import { Editor } from './editor'
 import { db, download, explain, financeCSV, load, readFinance, save, type Snapshot } from './storage'
 import { useCalendar } from './calendar'
 import { references } from './ledger'
+import { pendingTodo } from './todo'
 import './style.css'
 
 type Page = Area | 'Overview' | 'Planner' | 'Settings'
@@ -144,7 +145,10 @@ function App() {
     if (db) {
       const { data } = db.auth.onAuthStateChange((event, session) => {
         setOwner(session?.user.id ?? null)
-        if (event === 'SIGNED_OUT') void import('./microsoft').then((m) => m.disconnect())
+        if (event === 'SIGNED_OUT')
+          void import('./microsoft')
+            .then((m) => m.disconnect())
+            .catch((e) => console.error('Microsoft sign-out failed', explain(e)))
       })
       return () => data.subscription.unsubscribe()
     }
@@ -172,25 +176,58 @@ function Shell({ owner }: { owner: string | null }) {
   const [busy, wait] = useState(false)
   const [error, report] = useState('')
   const [notice, notify] = useState('')
-  const [syncing, connect] = useState(false)
+  const [todoAccount, setTodoAccount] = useState<string | null>(null)
+  const [todoError, setTodoError] = useState('')
+  useEffect(() => {
+    if (!owner) return
+    let active = true
+    void import('./microsoft')
+      .then((ms) => ms.accountName(owner))
+      .then((account) => {
+        if (active) setTodoAccount(account)
+      })
+      .catch((err) => {
+        if (active) setTodoError(explain(err))
+      })
+    return () => {
+      active = false
+    }
+  }, [owner])
+  async function syncTodo(base: Snapshot, pull: boolean) {
+    if (!owner) return
+    setTodoError('')
+    try {
+      const updated = await (await import('./microsoft')).sync(owner, base.data.rows, pull)
+      if (updated !== base.data.rows)
+        setSnapshot(await save(owner, base.revision, { ...base.data, rows: updated }))
+      if (pull) notify('Microsoft To Do synced')
+    } catch (err) {
+      setTodoError(`Microsoft To Do sync paused. ${explain(err)}`)
+    }
+  }
   useEffect(() => {
     if (!owner || busy || draft || layout) return
     let active = true
-    const refresh = async () => {
+    const refresh = async (pull = false) => {
+      if (pull) wait(true)
       try {
         const next = await load(owner)
-        if (active) setSnapshot((old) => (old && old.revision >= next.revision ? old : next))
+        if (active || pull) setSnapshot((old) => (old && old.revision >= next.revision ? old : next))
+        if (pull && next.data.rows.some((r) => r.todo)) await syncTodo(next, true)
       } catch (err) {
-        if (active) report(`Unable to load planner: ${explain(err)}`)
+        if (active || pull) report(`Unable to load planner: ${explain(err)}`)
+      } finally {
+        if (pull) wait(false)
       }
     }
     void refresh()
-    window.addEventListener('focus', refresh)
+    const onFocus = () => void refresh(!!todoAccount)
+    window.addEventListener('focus', onFocus)
     return () => {
       active = false
-      window.removeEventListener('focus', refresh)
+      window.removeEventListener('focus', onFocus)
     }
-  }, [owner, busy, draft, layout])
+  }, [owner, busy, draft, layout, todoAccount])
   useEffect(() => {
     if (!notice) return
     const id = setTimeout(() => notify(''), 3800)
@@ -210,6 +247,7 @@ function Shell({ owner }: { owner: string | null }) {
     )
   const { data, revision } = snapshot
   const { rows } = data
+  const pending = rows.filter(pendingTodo).length
   const live = !!owner
   const go = (p: Page) => {
     setPage(p)
@@ -221,27 +259,33 @@ function Shell({ owner }: { owner: string | null }) {
     edit(undefined)
     customize(undefined)
   }
-  async function persist(next: Data, message = 'Saved') {
+  async function persist(next: Data, message = 'Saved', send = true) {
     if (busy) return false
     wait(true)
     report('')
     try {
       const checked = schema.parse(next)
+      const previous = new Map(rows.map((row) => [row.id, row]))
+      const sendTodo = owner && send && next.rows.some((r) => pendingTodo(r) && previous.get(r.id) !== r)
+      let connected = !!todoAccount
+      if (owner && sendTodo && !connected) {
+        try {
+          const account = await (await import('./microsoft')).signIn(owner)
+          setTodoAccount(account)
+          connected = true
+        } catch (err) {
+          setTodoError(
+            `Microsoft sign-in did not finish. Sign in to send pending entries. ${explain(err)}`,
+          )
+        }
+      }
       const result = owner
         ? await save(owner, revision, checked)
         : { data: checked, revision: revision + 1 }
       setSnapshot(result)
       close()
       notify(owner ? message : 'Updated in preview only')
-      if (owner && syncing && next.rows.some((r) => r.kind === 'Task' && r.dirty)) {
-        try {
-          const updated = await (await import('./microsoft')).syncTasks(next.rows)
-          setSnapshot(await save(owner, result.revision, { ...next, rows: updated }))
-        } catch (err) {
-          connect(false)
-          report(`Planner saved. To Do sync stopped: ${explain(err)}`)
-        }
-      }
+      if (sendTodo && connected) await syncTodo(result, false)
       return true
     } catch (err) {
       report(explain(err))
@@ -277,15 +321,36 @@ function Shell({ owner }: { owner: string | null }) {
       })
     }
   }
-  async function transfer(action: 'sync' | 'push' | 'pull') {
+  async function microsoft(action: 'login' | 'sync' | 'disconnect') {
+    if (!owner || busy) return
+    wait(true)
+    setTodoError('')
+    try {
+      const ms = await import('./microsoft')
+      if (action === 'disconnect') {
+        await ms.disconnect()
+        setTodoAccount(null)
+        return
+      }
+      if (action === 'login') setTodoAccount(await ms.signIn(owner))
+      if (!draft) {
+        const latest = await load(owner)
+        setSnapshot(latest)
+        await syncTodo(latest, true)
+      }
+    } catch (err) {
+      setTodoError(explain(err))
+    } finally {
+      wait(false)
+    }
+  }
+  async function transfer(action: 'push' | 'pull') {
     if (!owner || busy) return
     if (
       !confirm(
-        action === 'sync'
-          ? 'Sync all planner tasks, including notes, with the Daymark 2027 list in your personal Microsoft account? Changes will also sync on task edits in this session.'
-          : action === 'push'
-            ? 'Send finance records to your personal OneDrive, replacing Daymark-2027.csv?'
-            : 'Read Daymark-2027.csv from your personal OneDrive?',
+        action === 'push'
+          ? 'Send finance records to your personal OneDrive, replacing Daymark-2027.csv?'
+          : 'Read Daymark-2027.csv from your personal OneDrive?',
       )
     )
       return
@@ -294,15 +359,23 @@ function Shell({ owner }: { owner: string | null }) {
     try {
       const ms = await import('./microsoft')
       if (action === 'push') {
-        await ms.drive(financeCSV(rows))
+        await ms.drive(owner, financeCSV(rows))
         notify('Uploaded to OneDrive')
       }
       if (action === 'pull') {
-        const replacement = readFinance(await ms.drive()).map((r) => {
+        const replacement = readFinance(await ms.drive(owner)).map((r) => {
           const original = rows.find(
             (old) => old.id === r.id && old.area === 'Finance' && old.kind === r.kind,
           )
-          return original?.calendar ? { ...r, calendar: original.calendar } : r
+          return {
+            ...r,
+            calendar: original?.calendar,
+            todo: original?.todo,
+            remote: original?.remote,
+            synced: original?.synced,
+            syncedDone: original?.syncedDone,
+            dirty: !!original?.todo,
+          }
         })
         if (
           replacement.length &&
@@ -313,10 +386,6 @@ function Shell({ owner }: { owner: string | null }) {
             'Imported finance records',
           )
         } else if (!replacement.length) report('No finance records found.')
-      }
-      if (action === 'sync') {
-        const updated = await ms.syncTasks(rows)
-        connect(await persist({ ...data, rows: updated }, 'Tasks synced'))
       }
     } catch (err) {
       report(explain(err))
@@ -344,7 +413,7 @@ function Shell({ owner }: { owner: string | null }) {
       project: selectedArea === 'Business' ? project || undefined : undefined,
     })
   }
-  const change = (r: Entry) => commit([{ ...r, dirty: r.kind === 'Task' }])
+  const change = (r: Entry) => commit([{ ...r, dirty: !!r.todo }])
   const props = { data, date, period, edit, change, go, add: edit, save: persist, live, busy }
   const nav = (p: Page) => {
     const Icon =
@@ -474,6 +543,14 @@ function Shell({ owner }: { owner: string | null }) {
             )}
           </div>
           {!draft && !layout && alert}
+          {live && !draft && page !== 'Settings' && !busy && (todoError || pending > 0) && (
+            <div className="row error wrap" role="alert">
+              <span>{todoError || `${pending} entries waiting for Microsoft To Do`}</span>
+              <button className="link" onClick={() => go('Settings')}>
+                To Do settings
+              </button>
+            </div>
+          )}
           {live &&
             page !== 'Settings' &&
             (calendar.error || (!calendar.connected && !calendar.working && calendar.scheduled > 0)) && (
@@ -536,8 +613,7 @@ function Shell({ owner }: { owner: string | null }) {
                                 `Replace your entire planner with ${next.rows.length} records? Back up your current data first.`,
                               )
                             ) {
-                              connect(false)
-                              if (await persist(next, 'Planner imported')) go('Overview')
+                              if (await persist(next, 'Planner imported', false)) go('Overview')
                             }
                           } catch (err) {
                             report(explain(err))
@@ -617,31 +693,53 @@ function Shell({ owner }: { owner: string | null }) {
                   </a>
                 </div>
               </Card>
-              <Card title="Microsoft personal account">
+              <Card
+                title="Microsoft To Do"
+                action={<span className="tag">{todoAccount ? 'Connected' : 'Not connected'}</span>}
+              >
                 <p>
-                  Use a dedicated Daymark 2027 list. Sync imports new To Do items into Professional. The
-                  planner sends task edits while connected; sync again to fetch remote changes. Deletions
-                  stay local.
+                  {todoAccount && <b>{todoAccount} · </b>}
+                  Checked entries go to your personal account’s built-in Tasks list, including notes,
+                  amounts and other entry details. New entries are checked by default. Unchecking or
+                  deleting leaves the Microsoft copy in place.
                 </p>
+                <p>
+                  {pending} pending · Return to this tab or sync to refresh linked completions. Unrelated
+                  tasks are not imported.
+                </p>
+                {todoError && (
+                  <p className="error" role="alert">
+                    {todoError}
+                  </p>
+                )}
                 <div className="inline wrap">
-                  <button
-                    className="secondary"
-                    disabled={!live || busy}
-                    onClick={() => transfer('sync')}
-                  >
-                    Sync To Do
-                  </button>
-                  {syncing && (
+                  {(!todoAccount || todoError) && (
                     <button
-                      className="secondary"
-                      onClick={() => {
-                        connect(false)
-                        void import('./microsoft').then((m) => m.disconnect())
-                      }}
+                      className="primary"
+                      disabled={!live || busy}
+                      onClick={() => microsoft('login')}
                     >
-                      Disconnect
+                      Sign in to Microsoft To Do
                     </button>
                   )}
+                  {todoAccount && (
+                    <>
+                      <button className="secondary" disabled={busy} onClick={() => microsoft('sync')}>
+                        Sync To Do
+                      </button>
+                      <button
+                        className="secondary"
+                        disabled={busy}
+                        onClick={() => microsoft('disconnect')}
+                      >
+                        Disconnect To Do
+                      </button>
+                    </>
+                  )}
+                </div>
+              </Card>
+              <Card title="Microsoft OneDrive">
+                <div className="inline wrap">
                   <button
                     disabled={!live || busy}
                     className="secondary"
@@ -681,6 +779,11 @@ function Shell({ owner }: { owner: string | null }) {
       {draft && (
         <Modal title={draft.id ? 'Edit entry' : 'New entry'} close={close}>
           {alert}
+          {todoError && (
+            <p className="error" role="alert">
+              {todoError}
+            </p>
+          )}
           <Editor
             draft={draft}
             rows={rows}
@@ -689,6 +792,8 @@ function Shell({ owner }: { owner: string | null }) {
             busy={busy}
             live={live}
             calendarConnected={calendar.connected}
+            todoAccount={todoAccount}
+            connectTodo={() => void microsoft('login')}
           />
         </Modal>
       )}

@@ -31,6 +31,8 @@ export function Editor({
   remove,
   live,
   calendarConnected,
+  todoAccount,
+  connectTodo,
   busy,
 }: {
   draft: Draft
@@ -39,9 +41,11 @@ export function Editor({
   remove: (id: string) => void
   live: boolean
   calendarConnected: boolean
+  todoAccount: string | null
+  connectTodo: () => void
   busy: boolean
 }) {
-  const [r, set] = useState(draft)
+  const [r, set] = useState<Draft>(() => ({ ...draft, todo: draft.todo ?? !draft.id }))
   const [repeat, setRepeat] = useState(1)
   const [interval, setInterval] = useState(7)
   const [error, report] = useState('')
@@ -51,8 +55,14 @@ export function Editor({
   const patch = (values: Partial<Draft>) => set({ ...r, ...values })
   const kind = r.kind
   const task = actionable(r)
-  const hasOwnTime = task || kind === 'Habit'
-  const schedule = { date: r.date, time: r.calendar ? r.time : undefined, calendar: r.calendar }
+  const hasOwnTime = task || kind === 'Habit' || !!r.todo
+  const schedule = {
+    date: r.date,
+    time: r.calendar || r.todo ? r.time : undefined,
+    calendar: r.calendar,
+    todo: r.todo,
+    dueDate: r.dueDate,
+  }
   const typeOption = (k: Kind) => (
     <option key={k} value={k}>
       {kindLabels[k] ?? k}
@@ -138,8 +148,9 @@ export function Editor({
               ...r,
               id: r.id ?? uid(),
               calendar: r.calendar && { ...r.calendar, id: i ? newCalendarId() : r.calendar.id },
-              date: shift(r.date, i * interval),
-              dirty: kind === 'Task',
+              date: shift(r.date || draft.date, i * interval),
+              dueDate: r.dueDate ? shift(r.dueDate, i * interval) : undefined,
+              dirty: !!r.todo,
               period: kind === 'Plan' || kind === 'Review' ? (r.period ?? 'Day') : undefined,
             }),
           )
@@ -333,18 +344,24 @@ export function Editor({
           ? 'Start date'
           : isScheduledEvent(kind)
             ? 'Event date'
-            : task || kind === 'Goal' || (kind === 'Card' && !!r.id && !r.statementDay)
-              ? 'Due date'
+            : kind === 'Card' && !!r.id && !r.statementDay
+              ? 'Statement date'
               : asset
                 ? 'Opening date'
                 : kind === 'Habit'
                   ? 'Starts'
-                  : 'Date'}
-        <input type="date" required value={r.date} onChange={(e) => patch({ date: e.target.value })} />
+                  : 'Entry date'}
+        <input
+          type="date"
+          required={!!r.calendar}
+          value={r.date}
+          onChange={(e) => patch({ date: e.target.value })}
+        />
+        {!r.calendar && !r.date && <small>Will use {draft.date} for Daymark reporting.</small>}
       </label>
       {(hasOwnTime || r.calendar) && (
         <label>
-          {r.calendar ? 'Start time (IST)' : 'Time (IST)'}
+          {r.calendar ? 'Start time (IST)' : 'Time (IST, optional)'}
           <input
             type="time"
             required={!!r.calendar}
@@ -353,6 +370,46 @@ export function Editor({
           />
         </label>
       )}
+      <div className="full calendar-option">
+        <label className="inline">
+          <input
+            type="checkbox"
+            checked={!!r.todo}
+            onChange={(e) => patch({ todo: e.target.checked })}
+          />
+          Add to Microsoft To Do
+        </label>
+        {(r.todo || task || kind === 'Goal' || r.dueDate) && (
+          <label>
+            Due date (optional)
+            <input
+              type="date"
+              value={r.dueDate ?? ''}
+              onChange={(e) => patch({ dueDate: e.target.value || undefined })}
+            />
+          </label>
+        )}
+        {r.todo && (
+          <>
+            <p>
+              Copies this entry, including notes and any financial or health details, to your Microsoft
+              Tasks list. A time sets a reminder on the due date or, if blank, the entry date.
+            </p>
+            {live ? (
+              todoAccount ? (
+                <small>Connected: {todoAccount}</small>
+              ) : (
+                <button className="secondary" type="button" disabled={busy} onClick={connectTodo}>
+                  Sign in to Microsoft To Do
+                </button>
+              )
+            ) : (
+              <small>Preview only. No entry will be sent.</small>
+            )}
+          </>
+        )}
+        {!r.todo && r.remote && <small>Sync will stop. The existing Microsoft task will remain.</small>}
+      </div>
       <div className="full calendar-option">
         <label className="inline">
           <input
@@ -544,7 +601,7 @@ export function Editor({
           onChange={(e) => patch({ notes: e.target.value })}
         />
       </label>
-      {task && (
+      {(task || r.todo) && (
         <label className="inline">
           <input
             type="checkbox"
@@ -574,7 +631,9 @@ export function Editor({
         <button
           type="button"
           className="link"
-          onClick={() => patch({ remote: undefined, synced: undefined })}
+          onClick={() =>
+            patch({ todo: false, remote: undefined, synced: undefined, syncedDone: undefined })
+          }
         >
           Unlink from To Do
         </button>

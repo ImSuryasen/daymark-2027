@@ -1205,6 +1205,11 @@ dialog::backdrop {
 .calendar-option p {
   margin-bottom: 0;
 }
+.calendar-option > label + label,
+.calendar-option > p + button,
+.calendar-option > p + small {
+  margin-top: 10px;
+}
 .calendar-option select {
   min-width: 0;
 }

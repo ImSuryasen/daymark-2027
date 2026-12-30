@@ -148,6 +148,9 @@ const entrySchema = z
     kind,
     title: z.string().trim().min(1).max(300),
     date: z.iso.date(),
+    dueDate: z.iso.date().optional(),
+    todo: z.boolean().optional(),
+    syncedDone: z.boolean().optional(),
     calendar: schedule.optional(),
     time: z
       .string()

@@ -603,7 +603,16 @@ function Register({
               <span>
                 {r.title}
                 <small>
-                  {[kindName, r.category, r.method, r.calendar && r.time].filter(Boolean).join(' · ')}
+                  {[
+                    kindName,
+                    r.category,
+                    r.method,
+                    r.time,
+                    r.dueDate && `Due ${fullDate(r.dueDate)}`,
+                    r.todo && (r.remote && !r.dirty ? 'Microsoft To Do' : 'To Do pending'),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </small>
               </span>
               <span>

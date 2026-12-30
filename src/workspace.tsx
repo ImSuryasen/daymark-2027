@@ -163,6 +163,7 @@ function Assistant({
   const [q, set] = useState('')
   const [error, report] = useState('')
   const [pending, wait] = useState(false)
+  const [todo, setTodo] = useState(true)
   const history = data.chats.filter((c) => c.area === area && (c.project ?? '') === project)
   return (
     <Card title={`${area} assistant`} action={<MessageCircle size={18} />}>
@@ -171,6 +172,12 @@ function Assistant({
           ? `Sending shares this question, the ${context.length} filtered records with notes and up to four previous exchanges from this workspace with your configured AI provider. Suggestions are not saved as tasks until approved.`
           : 'Sign in and configure the assistant function to send questions.'}
       </p>
+      {history.some((c) => c.tasks.length > 0) && (
+        <label className="inline">
+          <input type="checkbox" checked={todo} onChange={(e) => setTodo(e.target.checked)} /> Add
+          approved tasks to Microsoft To Do
+        </label>
+      )}
       {history.map((c, i) => (
         <article key={i}>
           <b>{c.question}</b>
@@ -189,7 +196,14 @@ function Assistant({
                   chats,
                   rows: [
                     ...data.rows,
-                    entry({ ...task, kind: 'Task', area, project: project || undefined, dirty: true }),
+                    entry({
+                      ...task,
+                      kind: 'Task',
+                      area,
+                      project: project || undefined,
+                      todo,
+                      dirty: todo,
+                    }),
                   ],
                 })
               }}

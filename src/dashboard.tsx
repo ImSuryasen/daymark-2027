@@ -347,6 +347,14 @@ export function Records({
                       {r.time}
                       {r.calendar && ` · Calendar (${r.calendar.duration} min)`}
                     </small>
+                    {r.dueDate && (
+                      <small>
+                        Due {pretty(r.dueDate, { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </small>
+                    )}
+                    {r.todo && (
+                      <small>{r.remote && !r.dirty ? 'Microsoft To Do' : 'To Do pending'}</small>
+                    )}
                   </td>
                   <td>
                     {isBillReminder(r.kind) && <small>{rupees(r.amount)}</small>}
