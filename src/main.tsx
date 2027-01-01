@@ -43,7 +43,17 @@ import {
 import { Dashboard, icons, labels, Card } from './dashboard'
 import { Planner, Channel } from './workspace'
 import { Editor, NotesEditor } from './editor'
-import { db, download, explain, financeCSV, load, readFinance, save, type Snapshot } from './storage'
+import {
+  db,
+  download,
+  explain,
+  financeCSV,
+  load,
+  readFinance,
+  requestVerification,
+  save,
+  type Snapshot,
+} from './storage'
 import { useCalendar } from './calendar'
 import { references } from './ledger'
 import { pendingTodo } from './todo'
@@ -170,22 +180,48 @@ function ReflectionDialog({
   )
 }
 function AccountAccess() {
-  const [mode, setMode] = useState<'signin' | 'signup' | 'verify'>('signin')
+  const [mode, setMode] = useState<'signin' | 'signup' | 'verify' | 'resend'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
-  const [error, report] = useState('')
+  const [error, report] = useState(() => {
+    const params = new URLSearchParams(location.hash.slice(1))
+    return params.has('error') || params.has('error_code')
+      ? 'This link may have expired or already been used. Try signing in first. If you still need verification, request a new link.'
+      : ''
+  })
   const [pending, wait] = useState(false)
-  const [resent, setResent] = useState(false)
+  const [retry, setRetry] = useState<{ email: string; after: number }>()
+  const [now, setNow] = useState(Date.now)
   const signup = mode === 'signup'
   const verifying = mode === 'verify'
+  const resend = verifying || mode === 'resend'
+  const address = email.trim()
+  const seconds =
+    retry && retry.email === address.toLowerCase() ? Math.ceil((retry.after - now) / 1000) : 0
+  const coolingDown = (resend || signup) && seconds > 0
+
+  useEffect(() => {
+    if (!retry) return
+    const id = setInterval(() => {
+      const time = Date.now()
+      setNow(time)
+      if (time >= retry.after) setRetry(undefined)
+    }, 1000)
+    return () => clearInterval(id)
+  }, [retry])
+
+  function startCooldown() {
+    const time = Date.now()
+    setNow(time)
+    setRetry({ email: address.toLowerCase(), after: time + 60_000 })
+  }
 
   function switchMode(next: typeof mode) {
     setMode(next)
     setPassword('')
     setConfirmation('')
     report('')
-    setResent(false)
   }
 
   return (
@@ -195,23 +231,26 @@ function AccountAccess() {
         className="card stack"
         onSubmit={async (e) => {
           e.preventDefault()
-          if (!db || pending) return
+          if (!db || pending || coolingDown) return
           if (signup && password !== confirmation) {
             report('Passwords do not match.')
             return
           }
           wait(true)
           report('')
-          setResent(false)
           try {
-            const address = email.trim()
-            if (verifying) {
-              const { error } = await db.auth.resend({ type: 'signup', email: address })
+            if (signup || resend) {
+              const { error } = await requestVerification(
+                db.auth,
+                signup ? { email: address, password } : { type: 'signup', email: address },
+              )
+              if (error?.status === 429) {
+                startCooldown()
+                report(`Please wait before requesting another email. ${error.message}`)
+                return
+              }
               if (error) throw error
-              setResent(true)
-            } else if (signup) {
-              const { error } = await db.auth.signUp({ email: address, password })
-              if (error) throw error
+              startCooldown()
               switchMode('verify')
             } else {
               const { error } = await db.auth.signInWithPassword({ email: address, password })
@@ -230,12 +269,11 @@ function AccountAccess() {
             <MailCheck size={30} />
             <h2>Check your email</h2>
             <p>
-              To finish signing up, open the verification link sent to <b>{email}</b>.
+              If <b>{address}</b> still needs verification, open the newest link in your inbox or spam
+              folder.
             </p>
             <small>
-              {resent
-                ? 'Verification requested again. Check your spam folder too.'
-                : 'Already verified? Sign in with your password.'}
+              Already clicked the link? Try signing in. Verified accounts won’t get another email.
             </small>
           </div>
         ) : (
@@ -244,7 +282,7 @@ function AccountAccess() {
               <button
                 type="button"
                 disabled={pending}
-                aria-pressed={!signup}
+                aria-pressed={mode === 'signin'}
                 onClick={() => switchMode('signin')}
               >
                 Sign in
@@ -258,7 +296,10 @@ function AccountAccess() {
                 Sign up
               </button>
             </div>
-            <h2>{signup ? 'Create your planner' : 'Open your planner'}</h2>
+            <h2>
+              {resend ? 'Request a new link' : signup ? 'Create your planner' : 'Open your planner'}
+            </h2>
+            {resend && <small>Use your signup email. Already verified? Sign in instead.</small>}
             <label>
               Email
               <input
@@ -270,18 +311,20 @@ function AccountAccess() {
                 onChange={(e) => setEmail(e.target.value)}
               />
             </label>
-            <label>
-              {signup ? 'Password (8+ characters)' : 'Password'}
-              <input
-                type="password"
-                required
-                disabled={pending}
-                minLength={signup ? 8 : undefined}
-                autoComplete={signup ? 'new-password' : 'current-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </label>
+            {!resend && (
+              <label>
+                {signup ? 'Password (8+ characters)' : 'Password'}
+                <input
+                  type="password"
+                  required
+                  disabled={pending}
+                  minLength={signup ? 8 : undefined}
+                  autoComplete={signup ? 'new-password' : 'current-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </label>
+            )}
             {signup && (
               <>
                 <label>
@@ -308,18 +351,25 @@ function AccountAccess() {
             {error}
           </p>
         )}
-        <button type="submit" className="primary" disabled={pending}>
+        <button type="submit" className="primary" disabled={pending || coolingDown}>
           {pending
             ? 'Please wait…'
-            : verifying
-              ? 'Resend verification email'
-              : signup
-                ? 'Create account'
-                : 'Sign in'}
+            : coolingDown
+              ? `${signup ? 'Try again' : 'Resend'} in ${seconds}s`
+              : resend
+                ? 'Resend verification email'
+                : signup
+                  ? 'Create account'
+                  : 'Sign in'}
         </button>
         {verifying && (
           <button className="link" type="button" disabled={pending} onClick={() => switchMode('signin')}>
             Back to sign in
+          </button>
+        )}
+        {mode === 'signin' && (
+          <button className="link" type="button" disabled={pending} onClick={() => switchMode('resend')}>
+            Resend verification email
           </button>
         )}
         <a className="link" href="./privacy.html">

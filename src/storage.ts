@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type GoTrueClient } from '@supabase/supabase-js'
 import Papa from 'papaparse'
 import { z } from 'zod'
 import { schema, empty, type Entry, type Data } from './model'
@@ -6,6 +6,19 @@ import { schema, empty, type Entry, type Data } from './model'
 const url = import.meta.env?.VITE_SUPABASE_URL
 const key = import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY
 export const db = url && key ? createClient(url, key) : null
+
+export function requestVerification(
+  auth: GoTrueClient,
+  request: { email: string; password: string } | { email: string; type: 'signup' },
+  pageUrl = location.href,
+) {
+  // A cross-origin Referer sends only the GitHub Pages origin, losing the project path.
+  const options = { emailRedirectTo: new URL('./', pageUrl).href }
+  return 'password' in request
+    ? auth.signUp({ ...request, options })
+    : auth.resend({ ...request, options })
+}
+
 export type Snapshot = { data: Data; revision: number }
 export async function load(owner: string): Promise<Snapshot> {
   if (!db) throw Error('Supabase is not configured.')
