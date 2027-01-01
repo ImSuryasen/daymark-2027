@@ -5,7 +5,7 @@ Use Node 22 LTS or newer. Run `npm ci`, then `npm run dev`. Without Supabase the
 ## Enable private storage
 
 1. Create a [Supabase project](https://supabase.com/dashboard). In its SQL Editor, run [schema.sql](supabase/schema.sql). The `planners` table stores one JSONB document per Auth user. Row-level security restricts reads and writes to the owner. Revision checks reject stale saves instead of overwriting another device's work.
-2. In Authentication, disable public signups and create your own confirmed email/password user. Use a dedicated project. Do not share your password.
+2. In Authentication, keep public signups disabled during setup and create a confirmed owner account first. Use a dedicated project. Follow [Public registration](#public-registration) before enabling signups.
 3. Create `.env.local` at the project root with these **public** client settings from the Supabase Connect dialog. Restart the dev server after changes.
 
    ```dotenv
@@ -15,6 +15,17 @@ Use Node 22 LTS or newer. Run `npm ci`, then `npm run dev`. Without Supabase the
 
 4. Sign in. A new workspace starts empty with no financial target. Add entries directly, or restore an existing full backup under **Settings & data → Import private JSON**. Imports **replace**, not merge. Changes load when a window regains focus. This is not an offline database or live collaborative editor.
 5. Save a JSON backup before replacing data. Keep exports in protected storage. They are plain text. Never commit them or place them in `public/`. Keep backups independent of Supabase, including if a free project is paused. A channel export is for analysis; only the full Settings backup restores everything.
+
+## Public registration
+
+1. Set Supabase Authentication → URL Configuration → Site URL to the exact published HTTPS URL including its trailing slash. Enable email/password, **Confirm email** and custom SMTP. Keep anonymous sign-in disabled. Configure Brevo's SMTP login and SMTP key with a verified sender; disable email link tracking. Supabase's default SMTP does not support arbitrary public recipients.
+2. Use a verified Brevo sender matching the oldest confirmed Daymark user's email. Save a separate Brevo v3 API key in **Supabase Vault** as `daymark_brevo_api_key`. Never put either key or the notification address in browser settings or source control.
+3. Run [signup-notifications.sql](supabase/signup-notifications.sql) once as the database owner. It pins the oldest confirmed user's ID at installation; confirm this is the intended recipient. Set `daymark_private.signup_settings.users_url` to the project's Supabase Authentication → Users URL. The job ignores accounts created before installation. Re-running the SQL does not reset that cutoff.
+4. Enable **Allow new users to sign up** under Sign In / Providers. A user can register from the sign-in screen, verify their email, then use their own workspace without manual approval. Test both emails. Check provider delivery logs and rate limits if mail is missing.
+
+The private `daymark-signup-notifications` cron job checks for verified accounts every minute, delivering one pending alert per run. It records provider acceptance, not inbox delivery. Failed requests retry with backoff for up to eight attempts. Check `daymark_private.signup_notifications` for pending or failed deliveries and `cron.job_run_details` for job errors. After resolving a provider error, reset `attempts` to 0 and `retry_at` to `now()` for the affected unsent row. No browser can trigger this mail directly.
+
+To keep a user, do nothing. To remove one, open Authentication → Users in the owner’s Supabase dashboard, verify the address and delete the account. This also deletes that user's planner and saved calendar link. Deleting is not a ban against future registration. Never give app users dashboard access.
 
 ## GitHub Pages
 

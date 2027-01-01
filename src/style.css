@@ -786,6 +786,24 @@ dialog::backdrop {
   border-radius: 18px;
   margin-bottom: 16px;
 }
+.auth .segmented button {
+  flex: 1;
+  font-size: 14px;
+  min-height: 38px;
+}
+.auth small {
+  line-height: 1.6;
+}
+.auth .error {
+  margin: 0;
+}
+.verification {
+  overflow-wrap: anywhere;
+}
+.verification svg {
+  color: var(--green);
+  margin-bottom: 12px;
+}
 @media (min-width: 1450px) {
   .habits {
     grid-template-columns: 1fr repeat(7, 30px);

@@ -11,6 +11,7 @@ import {
   Download,
   LayoutDashboard,
   LogOut,
+  MailCheck,
   Menu,
   Plus,
   Settings2,
@@ -92,11 +93,25 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
     </dialog>
   )
 }
-function SignIn() {
+function AccountAccess() {
+  const [mode, setMode] = useState<'signin' | 'signup' | 'verify'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
   const [error, report] = useState('')
   const [pending, wait] = useState(false)
+  const [resent, setResent] = useState(false)
+  const signup = mode === 'signup'
+  const verifying = mode === 'verify'
+
+  function switchMode(next: typeof mode) {
+    setMode(next)
+    setPassword('')
+    setConfirmation('')
+    report('')
+    setResent(false)
+  }
+
   return (
     <main className="auth">
       {logo}
@@ -104,10 +119,29 @@ function SignIn() {
         className="card stack"
         onSubmit={async (e) => {
           e.preventDefault()
+          if (!db || pending) return
+          if (signup && password !== confirmation) {
+            report('Passwords do not match.')
+            return
+          }
           wait(true)
+          report('')
+          setResent(false)
           try {
-            const result = await db!.auth.signInWithPassword({ email, password })
-            if (result.error) report(result.error.message)
+            const address = email.trim()
+            if (verifying) {
+              const { error } = await db.auth.resend({ type: 'signup', email: address })
+              if (error) throw error
+              setResent(true)
+            } else if (signup) {
+              const { error } = await db.auth.signUp({ email: address, password })
+              if (error) throw error
+              switchMode('verify')
+            } else {
+              const { error } = await db.auth.signInWithPassword({ email: address, password })
+              if (error?.code === 'email_not_confirmed') switchMode('verify')
+              else if (error) throw error
+            }
           } catch (err) {
             report(explain(err))
           } finally {
@@ -115,37 +149,105 @@ function SignIn() {
           }
         }}
       >
-        <h2>Open your planner</h2>
-        <small>
-          Daymark is a personal planner for tasks, goals and reviews. Daymark Calendar optionally
-          schedules entries you select on a separate Google calendar with reminders.
-        </small>
-        <label>
-          Email
-          <input
-            required
-            autoComplete="email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-        {error && <p className="error">{error}</p>}
-        <button className="primary" disabled={pending}>
-          Sign in
+        {verifying ? (
+          <div className="verification" role="status">
+            <MailCheck size={30} />
+            <h2>Check your email</h2>
+            <p>
+              To finish signing up, open the verification link sent to <b>{email}</b>.
+            </p>
+            <small>
+              {resent
+                ? 'Verification requested again. Check your spam folder too.'
+                : 'Already verified? Sign in with your password.'}
+            </small>
+          </div>
+        ) : (
+          <>
+            <div className="segmented" role="group" aria-label="Account access">
+              <button
+                type="button"
+                disabled={pending}
+                aria-pressed={!signup}
+                onClick={() => switchMode('signin')}
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                aria-pressed={signup}
+                onClick={() => switchMode('signup')}
+              >
+                Sign up
+              </button>
+            </div>
+            <h2>{signup ? 'Create your planner' : 'Open your planner'}</h2>
+            <label>
+              Email
+              <input
+                required
+                disabled={pending}
+                autoComplete="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </label>
+            <label>
+              {signup ? 'Password (8+ characters)' : 'Password'}
+              <input
+                type="password"
+                required
+                disabled={pending}
+                minLength={signup ? 8 : undefined}
+                autoComplete={signup ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </label>
+            {signup && (
+              <>
+                <label>
+                  Confirm password
+                  <input
+                    type="password"
+                    required
+                    disabled={pending}
+                    autoComplete="new-password"
+                    value={confirmation}
+                    onChange={(e) => setConfirmation(e.target.value)}
+                  />
+                </label>
+                <small>
+                  Verify your email to start. Daymark’s owner will receive your email address and signup
+                  time, not your planner entries.
+                </small>
+              </>
+            )}
+          </>
+        )}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="primary" disabled={pending}>
+          {pending
+            ? 'Please wait…'
+            : verifying
+              ? 'Resend verification email'
+              : signup
+                ? 'Create account'
+                : 'Sign in'}
         </button>
+        {verifying && (
+          <button className="link" type="button" disabled={pending} onClick={() => switchMode('signin')}>
+            Back to sign in
+          </button>
+        )}
         <a className="link" href="./privacy.html">
-          Calendar privacy policy
+          Privacy policy
         </a>
       </form>
     </main>
@@ -166,7 +268,7 @@ function App() {
     }
   }, [])
   if (owner === undefined) return <p>Opening your workspace…</p>
-  if (!owner && db) return <SignIn />
+  if (!owner && db) return <AccountAccess />
   return <Shell key={owner ?? 'preview'} owner={owner} />
 }
 function Shell({ owner }: { owner: string | null }) {
@@ -700,7 +802,7 @@ function Shell({ owner }: { owner: string | null }) {
                     </button>
                   )}
                   <a className="link" href="./privacy.html">
-                    Calendar privacy policy
+                    Privacy policy
                   </a>
                 </div>
               </Card>
