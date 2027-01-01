@@ -133,6 +133,38 @@ export const units: Partial<Record<Kind, string>> = {
 }
 export const uid = () => crypto.randomUUID()
 export const newCalendarId = () => uid().replaceAll('-', '')
+export const noteLimit = 12000
+// Ranges annotate the plain text (and Quill's final newline), never raw HTML.
+export const noteFormat = z.array(
+  z.object({
+    retain: z.number().int().positive(),
+    attributes: z
+      .strictObject({
+        bold: z.literal(true).optional(),
+        italic: z.literal(true).optional(),
+        underline: z.literal(true).optional(),
+        strike: z.literal(true).optional(),
+        header: z.number().int().min(1).max(6).optional(),
+        list: z.enum(['ordered', 'bullet', 'checked', 'unchecked']).optional(),
+      })
+      .optional(),
+  }),
+)
+export type Notes = { notes: string; noteFormat?: z.infer<typeof noteFormat> | undefined }
+
+export function reviewNotes(summary: string): Notes {
+  const prompts = ['What worked?', 'What got in the way?', 'Next priority:']
+  return {
+    notes: [summary, ...prompts].join('\n\n') + '\n',
+    noteFormat: [
+      { retain: summary.length + 2 },
+      ...prompts.flatMap((line, i) => [
+        { retain: line.length + (i ? 1 : 0) },
+        { retain: 1, attributes: { header: 2 } },
+      ]),
+    ],
+  }
+}
 const schedule = z.object({
   id: z
     .string()
@@ -156,7 +188,8 @@ const entrySchema = z
       .string()
       .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
       .optional(),
-    notes: z.string().max(12000).default(''),
+    notes: z.string().max(noteLimit).default(''),
+    noteFormat: noteFormat.optional(),
     category: z.string().default(''),
     amount: z.number().default(0),
     accountId: z.string().min(1).optional(),
@@ -188,6 +221,8 @@ const entrySchema = z
   })
   .superRefine((r, ctx) => {
     const error = (message: string) => ctx.addIssue({ code: 'custom', message })
+    if (r.noteFormat && r.noteFormat.reduce((n, op) => n + op.retain, 0) > r.notes.length + 1)
+      error('Formatting extends beyond the note text.')
     // Older records and the planner's dedicated Plan/Review actions support every area.
     if (!planning.some((k) => k === r.kind) && !kinds[r.area].some((k) => k === r.kind))
       error(`Invalid ${r.area} entry: ${r.kind}`)

@@ -11,6 +11,7 @@ import {
   periodName,
   range,
   reservePlan,
+  reviewNotes,
   schema,
   scheduled,
   stats,
@@ -19,6 +20,40 @@ import {
 import { financeCSV, readFinance } from './storage.ts'
 
 const base = { area: 'Finance', date: '2027-01-01', title: 'Example' } as const
+test('review headings survive backups and finance CSV without adding markup to plain notes', () => {
+  const review = entry({
+    ...base,
+    kind: 'Review',
+    period: 'Week',
+    amount: 4,
+    ...reviewNotes('Two sessions'),
+  })
+  let index = 0
+  const headings = []
+  for (const run of review.noteFormat ?? []) {
+    if (run.attributes?.header) {
+      assert.equal(review.notes[index], '\n')
+      headings.push(review.notes.slice(0, index).split('\n').at(-1))
+    }
+    index += run.retain
+  }
+  assert.deepEqual(headings, ['What worked?', 'What got in the way?', 'Next priority:'])
+  const restored = schema.parse(JSON.parse(JSON.stringify({ ...empty(), rows: [review] })))
+  const imported = readFinance(financeCSV(restored.rows))[0]
+  assert.equal(imported?.notes, review.notes)
+  assert.deepEqual(imported?.noteFormat, review.noteFormat)
+})
+test('plain notes need no styling, and imported formatting cannot insert content or exceed the note', () => {
+  const note = entry({ ...base, kind: 'Note', notes: 'a < b\n\nEnd' })
+  assert.equal(note.noteFormat, undefined)
+  assert.throws(
+    () => entry({ ...note, noteFormat: [{ retain: 100, attributes: { bold: true } }] }),
+    /beyond/,
+  )
+  assert.throws(() =>
+    schema.parse({ ...empty(), rows: [{ ...note, noteFormat: [{ insert: 'other' }] }] }),
+  )
+})
 test('agenda orders by deadline and priority, carrying only missed deadlines into the current week', () => {
   const task = entry({ ...base, kind: 'Task' })
   const rows = [

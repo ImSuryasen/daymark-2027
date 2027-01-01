@@ -39,6 +39,7 @@ import {
   pretty,
   rupees,
   ratio,
+  reviewNotes,
   stats,
   studyHours,
   total,
@@ -89,10 +90,9 @@ export function Planner(props: Props) {
       date,
       period,
       title: `${periodName(date, period)} · ${kind}`,
-      notes:
-        kind === 'Plan'
-          ? 'Top priorities:\n\nTime blocks:\n\nWhat can wait?'
-          : `${summary}\n\nWhat worked?\n\nWhat got in the way?\n\nNext priority:`,
+      ...(kind === 'Plan'
+        ? { notes: 'Top priorities:\n\nTime blocks:\n\nWhat can wait?' }
+        : reviewNotes(summary)),
     })
   }
   const notes = (

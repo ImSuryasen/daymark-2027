@@ -35,6 +35,7 @@ The website and its JavaScript are public. Never put a database password, servic
 
 ## Using the planner
 
+- **Notes** supports headings, bold, italics, underline, strikethrough, bullet and numbered lists, and undo/redo. Plans and reviews open with a larger writing area. **Expand** gives you a focused editor; choose **Back to entry** or press Escape, then save the entry. The 12,000-character limit applies to text, not formatting. JSON backups and Daymark finance CSV retain formatting. Search, Microsoft To Do and the assistant continue to use plain text.
 - In **Add entry**, choose an area to see its specific entry types first, then a short Planning group. Older entries remain editable. Use **Planner & reviews** for plans and reviews in any area.
 - Business distinguishes customer interviews, leads, customer feedback, product launches and milestones from Professional job interviews, meetings, certifications and achievements. Health measures water in ml and body measurements in cm, and supports appointments. Academic includes lectures, revision hours, quizzes and percentage grades. Revision counts toward study hours.
 - **Overview** and **Planner & reviews** start on the current week (Monday first). **Health & fitness** starts on today; the other areas start on the current month. Date and period choices stay with each page while you navigate. Times are IST.

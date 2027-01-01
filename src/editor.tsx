@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Search, Trash2 } from 'lucide-react'
 import {
   actionable,
@@ -9,6 +9,7 @@ import {
   kindLabels,
   kinds,
   newCalendarId,
+  noteLimit,
   options,
   planningKinds,
   periods,
@@ -19,10 +20,13 @@ import {
   type Entry,
   type Draft,
   type Kind,
+  type Notes,
 } from './model'
 import { explain, lookup } from './storage'
 import { amountLabel, FinanceFields } from './finance-fields'
 import { references } from './ledger'
+
+const NotesEditor = lazy(() => import('./notes-editor'))
 
 export function Editor({
   draft,
@@ -46,6 +50,10 @@ export function Editor({
   busy: boolean
 }) {
   const [r, set] = useState<Draft>(() => ({ ...draft, todo: draft.todo ?? !draft.id }))
+  const [notes, setNotes] = useState<Notes>(() => ({
+    notes: draft.notes ?? '',
+    noteFormat: draft.noteFormat,
+  }))
   const [repeat, setRepeat] = useState(1)
   const [interval, setInterval] = useState(7)
   const [error, report] = useState('')
@@ -54,6 +62,12 @@ export function Editor({
   const [loading, wait] = useState(false)
   const patch = (values: Partial<Draft>) => set({ ...r, ...values })
   const kind = r.kind
+  const writing = kind === 'Plan' || kind === 'Review'
+  const notebook = (
+    <Suspense fallback={<small className="full">Loading notes…</small>}>
+      <NotesEditor value={notes} onChange={setNotes} />
+    </Suspense>
+  )
   const task = actionable(r)
   const hasOwnTime = task || kind === 'Habit' || !!r.todo
   const schedule = {
@@ -139,13 +153,14 @@ export function Editor({
   }
   return (
     <form
-      className="form"
+      className={writing ? 'form entry-form writing' : 'form entry-form'}
       onSubmit={(e) => {
         e.preventDefault()
         try {
           const list = Array.from({ length: kind === 'Task' ? repeat : 1 }, (_, i) =>
             entry({
               ...r,
+              ...notes,
               id: r.id ?? uid(),
               calendar: r.calendar && { ...r.calendar, id: i ? newCalendarId() : r.calendar.id },
               date: shift(r.date || draft.date, i * interval),
@@ -231,6 +246,7 @@ export function Editor({
           onChange={(e) => patch({ title: e.target.value })}
         />
       </label>
+      {writing && notebook}
       {kind === 'Meal' && (
         <>
           <div className="full">
@@ -592,15 +608,7 @@ export function Editor({
           for the priority transfer.
         </p>
       )}
-      <label className="full">
-        Notes
-        <textarea
-          rows={4}
-          maxLength={12000}
-          value={r.notes ?? ''}
-          onChange={(e) => patch({ notes: e.target.value })}
-        />
-      </label>
+      {!writing && notebook}
       {(task || r.todo) && (
         <label className="inline">
           <input
@@ -652,7 +660,7 @@ export function Editor({
         ) : (
           <span />
         )}
-        <button className="primary" disabled={busy}>
+        <button className="primary" disabled={busy || notes.notes.length > noteLimit}>
           {busy ? 'Saving…' : r.id ? 'Save changes' : 'Add entry'}
         </button>
       </div>

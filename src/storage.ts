@@ -82,11 +82,16 @@ const ledgerFields = [
   'sip',
   ...financeNumbers,
 ] as const
-const fields = [...ledgerFields, 'dueDate'] as const
+const datedFields = [...ledgerFields, 'dueDate'] as const
+const fields = [...datedFields, 'noteFormat'] as const
 export function financeCSV(rows: Entry[]) {
   const data = rows
     .filter((r) => r.area === 'Finance')
-    .map((r) => fields.map((k) => (Array.isArray(r[k]) ? r[k].join('|') : r[k])))
+    .map((r) =>
+      fields.map((k) =>
+        k === 'noteFormat' ? JSON.stringify(r.noteFormat) : Array.isArray(r[k]) ? r[k].join('|') : r[k],
+      ),
+    )
   return '\uFEFF' + Papa.unparse({ fields: [...fields], data }, { escapeFormulae: true })
 }
 export function readFinance(csv: string) {
@@ -97,9 +102,12 @@ export function readFinance(csv: string) {
   })
   if (
     result.errors.length ||
-    ![fields.join(','), ledgerFields.join(','), originalFields.join(',')].includes(
-      result.meta.fields?.join(',') ?? '',
-    )
+    ![
+      fields.join(','),
+      datedFields.join(','),
+      ledgerFields.join(','),
+      originalFields.join(','),
+    ].includes(result.meta.fields?.join(',') ?? '')
   )
     throw Error('Use a Daymark finance CSV with the original columns.')
   const rows = result.data.map((row) => {
@@ -118,6 +126,7 @@ export function readFinance(csv: string) {
     if (values.sip && !['true', 'false'].includes(values.sip)) throw Error('Check CSV SIP flags.')
     return {
       ...values,
+      noteFormat: values.noteFormat ? JSON.parse(values.noteFormat) : undefined,
       ...Object.fromEntries(
         financeNumbers.filter((k) => values[k] !== undefined).map((k) => [k, Number(values[k])]),
       ),
