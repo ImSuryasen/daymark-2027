@@ -1,0 +1,165 @@
+.app :is(button.card, .flow-cards button, .new-account):is(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, var(--tone) 55%, white);
+  box-shadow:
+    inset 0 1px 2px white,
+    0 12px 26px #07453521;
+}
+.app :is(.secondary, .datebox button, .log-nav button, .fin-actions .link, .status):hover {
+  color: var(--green);
+  background-color: #fff;
+  box-shadow:
+    var(--glint),
+    0 4px 12px #0347321c;
+}
+.app :is(.datebox, .log-nav) button {
+  border-radius: 9px;
+}
+.app .check:enabled:hover {
+  border-color: #098964;
+  box-shadow: 0 0 0 3px #29c68829;
+}
+
+@property --pct {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 9px;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  from {
+    scale: 0.72;
+  }
+  65% {
+    scale: 1.08;
+  }
+}
+@keyframes sweep {
+  from {
+    background-position: 150% center;
+  }
+  to {
+    background-position: -50% center;
+  }
+}
+@keyframes fill-ring {
+  from {
+    --pct: 0%;
+  }
+}
+@keyframes draw {
+  from {
+    clip-path: inset(-10px 100% -10px -10px);
+  }
+  to {
+    clip-path: inset(-10px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app {
+    --ease: cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+  .app :is(h1, .money-nav, .wealth, .bank-tile, .card, .flow-cards > *, .finance-metrics > *, .toast) {
+    animation: arrive 340ms var(--ease) backwards;
+  }
+  :is(.widgets, .fin-top, .flow-cards, .area-strip, .finance-metrics) > :nth-child(2) {
+    animation-delay: 45ms;
+  }
+  .app :is(.flow-cards, .area-strip, .finance-metrics) > :nth-child(3) {
+    animation-delay: 85ms;
+  }
+  .app :is(.flow-cards, .area-strip, .finance-metrics) > :nth-child(n + 4) {
+    animation-delay: 125ms;
+  }
+  .app dialog[open],
+  .app :is(.log-scroll, .log-item, .note, .entry-line, .calendar-option, .error, article) {
+    animation: arrive 240ms var(--ease);
+  }
+  .app dialog::backdrop,
+  .app :is(.shade, .tablewrap, .register, .tooltip) {
+    animation: appear 180ms ease-out;
+  }
+  .app
+    :is(
+      button,
+      .file,
+      .entry-open svg,
+      .badge,
+      .fin-icon,
+      .tablewrap tbody tr,
+      input,
+      select,
+      textarea
+    ) {
+    transition:
+      color 160ms,
+      background-color 180ms,
+      border-color 180ms,
+      box-shadow 230ms,
+      translate 220ms var(--ease),
+      scale 180ms var(--ease);
+  }
+  .app button:enabled:active {
+    scale: 0.97;
+    transition-duration: 80ms;
+  }
+  .app :is(.check[aria-pressed='true'], .logged, button.active, .note-tools [aria-pressed='true']) svg,
+  .app .donut {
+    animation: pop 310ms var(--ease);
+  }
+  .app .money-nav button[aria-pressed='true'],
+  .app .primary:enabled:hover {
+    background:
+      linear-gradient(110deg, transparent 42%, #ffffff30, transparent 58%) 0 0 / 220% 100%,
+      var(--emerald);
+    animation: sweep 560ms ease-out;
+  }
+  .app .ring {
+    animation: fill-ring 640ms var(--ease);
+    transition: --pct 460ms var(--ease);
+  }
+  .app :is(.plot svg, .asset-bar, .meter) {
+    animation: draw 550ms var(--ease);
+  }
+  .app .trend i {
+    transform-origin: bottom;
+    transition:
+      scale 420ms var(--ease),
+      height 420ms var(--ease);
+    @starting-style {
+      scale: 1 0;
+    }
+  }
+  .app progress::-webkit-progress-value {
+    transition: width 480ms var(--ease);
+  }
+  @media (hover: hover) {
+    .app :is(.primary, .secondary, .danger, .new-account, .reflect, .log-add):hover:not(:disabled) {
+      translate: 0 -2px;
+    }
+    .app :is(button.card, .flow-cards button):hover {
+      translate: 0 -4px;
+    }
+    .app :is(button.card, .flow-cards button):hover :is(.badge, .fin-icon) {
+      scale: 1.1;
+    }
+    .app aside nav button:hover,
+    .app .entry-open:hover svg {
+      translate: 3px 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app :is(button, .file, aside) {
+    transition: none;
+  }
+}

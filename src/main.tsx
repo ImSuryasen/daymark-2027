@@ -65,6 +65,7 @@ import { references } from './ledger'
 import { pendingTodo } from './todo'
 import './style.css'
 import './workspace.css'
+import './motion.css'
 
 type Page = Area | 'Overview' | 'Planner' | 'Settings'
 const defaults: Record<Page, Period> = {
@@ -792,7 +793,7 @@ function Shell({ owner }: { owner: string | null }) {
         </header>
         <div className="body">
           <div className="row heading wrap">
-            <h1>{titles[page]}</h1>
+            <h1 key={page}>{titles[page]}</h1>
             {page !== 'Settings' && (
               <div className="controls inline">
                 <div className="segmented">

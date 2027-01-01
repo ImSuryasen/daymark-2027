@@ -972,7 +972,9 @@ export function Finance(props: Props & { assistant: ReactNode; children: ReactNo
               filter(id)
               groupBy('')
               showAll(true)
-              document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' })
+              document.getElementById('activity')?.scrollIntoView({
+                behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+              })
             }}
           />
         </>

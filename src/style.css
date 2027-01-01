@@ -88,7 +88,31 @@ small {
   display: block;
 }
 .app {
+  --green: #055d48;
+  --muted: #405f57;
+  --line: #154e3b21;
+  --glass: linear-gradient(145deg, #ffffffeb, #f4fff9bc);
+  --edge: 1px solid #ffffffda;
+  --depth: inset 0 1px 1px #fff, 0 9px 28px #104e3e10, 0 2px 5px #104e3e08;
+  --glint: inset 0 1px 1px #ffffff85, inset 0 -1px 1px #003c3024;
+  --emerald: linear-gradient(115deg, #08795c, #045a48 60%, #08765c);
+  isolation: isolate;
   min-height: 100vh;
+  color: #123930;
+}
+.app::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  --sky-veil: linear-gradient(#eefff833, #ecfff7ad 62%, #e3fbf3cf);
+}
+.app :focus-visible {
+  outline-color: #078264;
+}
+.app :is(aside, .wealth, .bank-tile) :focus-visible {
+  outline-color: #b2ffdc;
 }
 .row,
 .inline,
@@ -144,8 +168,17 @@ header {
   padding: 9px 15px;
 }
 .primary {
-  background: var(--green);
+  background: var(--emerald, var(--green));
   color: white;
+}
+.app :is(.primary, .secondary, .danger) {
+  border-radius: 12px;
+}
+.app .primary,
+.money-nav button[aria-pressed='true'] {
+  box-shadow:
+    var(--glint),
+    0 4px 12px #004d3930;
 }
 .primary:hover {
   background: #075a48;
@@ -153,12 +186,15 @@ header {
 }
 .secondary,
 .datebox {
-  border: 1px solid #dbe5e2;
-  background: white;
-  box-shadow: 0 1px 2px #19363005;
+  border: var(--edge);
+  background: var(--glass);
+  box-shadow:
+    var(--glint),
+    0 3px 9px #164b3b12;
+  color: #164d3e;
 }
 .secondary:hover {
-  background: #ecf5f2;
+  background: #fffffff2;
 }
 .link {
   color: var(--green);
@@ -168,8 +204,9 @@ header {
 }
 .danger,
 .error {
-  color: #af4232;
-  background: #fff0eb;
+  color: #9d3729;
+  background: linear-gradient(130deg, #fff7f4, #ffe1d8ed);
+  box-shadow: inset 0 0 0 1px #b037241f;
 }
 .error {
   border-radius: 10px;
@@ -181,7 +218,11 @@ header {
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  background: var(--dark);
+  background: #073e35ed;
+  border: 1px solid #c0ffda66;
+  box-shadow:
+    var(--glint),
+    0 12px 28px #00332830;
   color: #fff;
   padding: 12px 24px;
   border-radius: 14px;
@@ -192,12 +233,26 @@ aside {
   inset: 0 auto 0 0;
   width: var(--rail);
   padding: 28px 16px 18px;
-  background: linear-gradient(162deg, #122f2b, #102b27 75%, #133731);
+  background:
+    radial-gradient(ellipse at 0 0, #269d7a56, transparent 55%),
+    linear-gradient(165deg, #093e35f5, #0c332ef2 68%, #0a5949ed);
+  border: 1px solid #ffffff45;
+  box-shadow:
+    inset 0 1px 1px #ffffff40,
+    0 14px 36px #023f3226;
   color: #fff;
   display: flex;
   flex-direction: column;
   overflow: auto;
   z-index: 4;
+}
+@media (min-width: 951px) {
+  aside {
+    inset: 12px auto 12px 12px;
+    width: calc(var(--rail) - 12px);
+    border-radius: 23px;
+    padding: 24px 12px 16px;
+  }
 }
 .brand {
   font-size: 24px;
@@ -222,7 +277,7 @@ nav small {
   text-transform: uppercase;
   font-size: 10px;
   letter-spacing: 1.65px;
-  color: #8ba6a1;
+  color: #a3cec1;
   font-weight: 800;
   margin: 37px 14px 12px;
 }
@@ -230,7 +285,7 @@ nav button,
 .bottom > button {
   width: 100%;
   border-radius: 10px;
-  color: #c3d4d0;
+  color: #e2f5ed;
   padding: 13px 14px;
   margin: 4px 0;
   font-size: 13px;
@@ -239,7 +294,7 @@ nav button,
 }
 nav button svg,
 .bottom > button svg {
-  color: #9ab9b2;
+  color: #afd5c6;
 }
 nav button.active,
 .bottom > button.active,
@@ -247,12 +302,15 @@ aside button:hover {
   color: #fff;
   background: #ffffff0c;
 }
-nav button.active,
-.bottom > button.active {
-  background: #245347;
+aside button.active {
+  background: linear-gradient(112deg, #9cffcd40, #83efcf19);
+  box-shadow:
+    inset 0 0 0 1px #caffeb47,
+    inset 3px 0 #a4f6cd,
+    0 5px 15px #001a1917;
 }
-nav button.active svg {
-  color: #a6f3cf;
+aside button.active svg {
+  color: #b1ffda;
 }
 .bottom {
   margin-top: auto;
@@ -287,8 +345,8 @@ nav button.active svg {
 }
 header {
   height: 72px;
-  background: #fff;
-  border-bottom: 1px solid var(--line);
+  background: #ffffff73;
+  border-bottom: var(--edge);
   padding: 0 3.1%;
   font-size: 13px;
 }
@@ -297,8 +355,11 @@ header {
 }
 .status {
   font-size: 12px;
-  color: #586c68;
+  color: #225646;
   padding: 8px 10px;
+  background: #ffffff7a;
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 1px #ffffffc9;
 }
 .status i {
   background: #d9983d;
@@ -333,9 +394,16 @@ header {
   padding: 4px;
   display: flex;
 }
+.app :is(.segmented, .days) {
+  background: #e4f5edb8;
+  box-shadow:
+    inset 0 0 0 1px #ffffffcd,
+    inset 0 1px 6px #0c543d1f;
+  border-radius: 13px;
+}
 .segmented button,
 .days button {
-  color: #627572;
+  color: #426258;
   font-size: 12px;
   border-radius: 8px;
   min-height: 30px;
@@ -343,9 +411,9 @@ header {
 }
 .segmented button[aria-pressed='true'],
 .days button[aria-pressed='true'] {
-  color: #116a55;
-  background: white;
-  box-shadow: 0 1px 4px #1936301c;
+  color: #075c45;
+  background: linear-gradient(#fff, #f4fff9);
+  box-shadow: 0 2px 7px #19363021;
 }
 .datebox {
   border-radius: 10px;
@@ -389,11 +457,27 @@ header {
   gap: var(--gap);
   grid-template-columns: minmax(0, 1.57fr) minmax(0, 1fr);
 }
+.card,
+.money-nav,
+.flow-cards button,
+.finance-metrics > div {
+  background: var(--glass);
+  border: var(--edge);
+  box-shadow: var(--depth);
+}
+.card,
+.money-nav,
+.flow-cards button,
+.finance-metrics > div,
+aside,
+header,
+dialog,
+.toast {
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  backdrop-filter: blur(18px) saturate(120%);
+}
 .card {
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  box-shadow: 0 2px 5px #16362e03;
+  border-radius: 20px;
   min-width: 0;
   padding: 22px;
 }
@@ -405,12 +489,15 @@ header {
   aspect-ratio: 1;
   border-radius: 50%;
   background: conic-gradient(#acfacb var(--pct), #ffffff25 0);
+  box-shadow:
+    0 0 0 5px #c8ffdd0d,
+    inset 0 1px 2px #e9fff630;
 }
 .ring b {
   border-radius: 50%;
   width: 83%;
   height: 83%;
-  background: #145b47;
+  background: linear-gradient(145deg, #185c49, #073f35);
   display: grid;
   place-items: center;
   font-size: 20px;
@@ -424,14 +511,14 @@ progress {
   border-radius: 10px;
   overflow: hidden;
   height: 7px;
-  background: #ecf0ef;
+  background: #17473512;
   accent-color: var(--tone);
 }
 progress::-webkit-progress-bar {
-  background: #ecf0ef;
+  background: transparent;
 }
 progress::-webkit-progress-value {
-  background: var(--tone);
+  background: linear-gradient(100deg, var(--tone), color-mix(in srgb, var(--tone) 72%, white));
   border-radius: 10px;
 }
 progress::-moz-progress-bar {
@@ -447,8 +534,9 @@ progress::-moz-progress-bar {
   font-weight: 700;
   padding: 5px 9px;
   white-space: nowrap;
-  color: #57716a;
-  background: #eff5f2;
+  color: #30584c;
+  background: #e7f7efcb;
+  box-shadow: inset 0 0 0 1px #07543d14;
 }
 .Finance {
   --tone: #159979;
@@ -470,8 +558,11 @@ progress::-moz-progress-bar {
   width: 35px;
   height: 35px;
   border-radius: 11px;
-  color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 12%, white);
+  color: color-mix(in srgb, var(--tone) 78%, #123931);
+  background: linear-gradient(140deg, #ffffffdf, color-mix(in srgb, var(--tone) 22%, white));
+  box-shadow:
+    var(--glint),
+    0 3px 10px #18352b0d;
   justify-content: center;
 }
 .balances {
@@ -533,7 +624,7 @@ progress::-moz-progress-bar {
 .gridline {
   position: absolute;
   width: 100%;
-  border-top: 1px dashed #e4ebe8;
+  border-top: 1px dashed #155b4330;
 }
 .gridline small {
   position: absolute;
@@ -592,7 +683,7 @@ table {
 td,
 th {
   padding: 12px 8px 12px 0;
-  border-bottom: 1px solid #edf1ef;
+  border-bottom: 1px solid var(--line);
 }
 th {
   font-size: 11px;
@@ -650,20 +741,23 @@ tbody tr:last-child td {
 .check {
   height: 19px;
   width: 19px;
-  border: 1.5px solid #ccdad5;
+  border: 1.5px solid #98bcae;
+  background: #ffffffa8;
+  box-shadow: var(--glint);
   border-radius: 6px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
 }
 .check[aria-pressed='true'] {
-  background: #178969;
+  background: var(--emerald);
   color: white;
   border-color: #178969;
 }
 .check:disabled {
   background: #e3e8e6;
   border-color: transparent;
+  box-shadow: none;
 }
 input,
 textarea,
@@ -680,6 +774,30 @@ select {
 }
 textarea {
   resize: vertical;
+}
+.app :is(input:not([type='checkbox'], [type='file']), select, textarea, .search, .notepad) {
+  background: #ffffffba;
+  border-color: #134d3b38;
+  border-radius: 11px;
+  box-shadow:
+    inset 0 1px 2px #193d3110,
+    0 1px 1px #fff9;
+}
+.app :is(input:not([type='checkbox'], [type='file']), select, textarea):focus,
+.app :is(.search, .notepad):focus-within {
+  background: white;
+  border-color: var(--green);
+  outline: 3px solid #10875e30;
+  outline-offset: 0;
+}
+.app .search input:not([type='checkbox']) {
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+.app :is(.file, .datebox):focus-within {
+  outline: 3px solid #078264;
+  outline-offset: 2px;
 }
 select {
   width: auto;
@@ -728,7 +846,8 @@ input[type='checkbox'] {
 article {
   display: block;
   text-align: left;
-  background: #f3f8f6;
+  background: linear-gradient(130deg, #eef9f2db, #ffffff96);
+  box-shadow: inset 0 0 0 1px #205e451a;
   padding: 14px;
   margin: 10px 0;
   border-radius: 10px;
@@ -745,16 +864,20 @@ article {
 }
 dialog {
   padding: 24px;
-  border: none;
-  box-shadow: 0 32px 70px #001c1833;
-  border-radius: 20px;
+  background: linear-gradient(140deg, #fffffffa, #e8fcf4ed);
+  border: var(--edge);
+  box-shadow:
+    inset 0 1px 1px white,
+    0 30px 90px #001c185c;
+  border-radius: 24px;
   max-height: 90dvh;
   color: inherit;
   width: min(530px, 94vw);
 }
 dialog::backdrop {
-  background: #09292370;
-  backdrop-filter: blur(3px);
+  background: #082d266b;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 .form {
   display: grid;
@@ -787,7 +910,11 @@ dialog::backdrop {
   display: grid;
   place-items: center;
   padding: clamp(16px, 4vw, 44px);
+}
+.auth-scene,
+.app::before {
   background:
+    var(--sky-veil, none),
     url('./hills.svg') center bottom / 100% 100% no-repeat,
     radial-gradient(circle at 78% 25%, #fffef0 0 5vmin, #fffcd885 5.2vmin, transparent 21vmin),
     radial-gradient(ellipse at 77% 28%, #fff9d8, transparent 51%),
@@ -1053,6 +1180,14 @@ dialog::backdrop {
   :root {
     --gap: 12px;
   }
+  .heading {
+    position: relative;
+  }
+  .heading .controls .secondary {
+    position: absolute;
+    top: -3px;
+    right: 0;
+  }
   .body {
     padding-inline: 14px;
   }
@@ -1123,8 +1258,9 @@ dialog::backdrop {
 }
 .calendar-option {
   padding: 13px;
-  background: #eff6f3;
-  border-radius: 10px;
+  background: #d6f1e580;
+  border: 1px solid #fff;
+  border-radius: 14px;
 }
 .calendar-option .form {
   margin-top: 12px;
