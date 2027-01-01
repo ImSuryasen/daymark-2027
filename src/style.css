@@ -791,6 +791,29 @@ dialog::backdrop {
   font-size: 14px;
   min-height: 38px;
 }
+.password-field > div {
+  position: relative;
+  margin-top: 6px;
+}
+.password-field input {
+  padding-right: 46px;
+}
+.password-field input::-ms-reveal {
+  display: none;
+}
+.password-field button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--muted);
+}
+.password-field button:hover,
+.password-field button:focus-visible {
+  color: var(--green);
+}
 .auth small {
   line-height: 1.6;
 }

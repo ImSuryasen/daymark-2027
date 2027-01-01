@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowDown,
@@ -9,6 +9,8 @@ import {
   ChevronRight,
   Cloud,
   Download,
+  Eye,
+  EyeOff,
   LayoutDashboard,
   LogOut,
   MailCheck,
@@ -179,6 +181,40 @@ function ReflectionDialog({
     </Modal>
   )
 }
+function PasswordField({ label, ...input }: { label: string } & ComponentProps<'input'>) {
+  const id = useId()
+  const [visible, setVisible] = useState(false)
+  const action = `${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`
+  return (
+    <div className="password-field">
+      <label htmlFor={id}>
+        {label}
+        {input.minLength && ` (${input.minLength}+ characters)`}
+      </label>
+      <div>
+        <input
+          {...input}
+          id={id}
+          required
+          type={visible ? 'text' : 'password'}
+          spellCheck={false}
+          autoCapitalize="none"
+        />
+        <button
+          type="button"
+          disabled={input.disabled}
+          aria-label={action}
+          title={action}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setVisible(!visible)}
+        >
+          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function AccountAccess() {
   const [mode, setMode] = useState<'signin' | 'signup' | 'verify' | 'resend'>('signin')
   const [email, setEmail] = useState('')
@@ -312,32 +348,25 @@ function AccountAccess() {
               />
             </label>
             {!resend && (
-              <label>
-                {signup ? 'Password (8+ characters)' : 'Password'}
-                <input
-                  type="password"
-                  required
-                  disabled={pending}
-                  minLength={signup ? 8 : undefined}
-                  autoComplete={signup ? 'new-password' : 'current-password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </label>
+              <PasswordField
+                key={mode}
+                label="Password"
+                disabled={pending}
+                minLength={signup ? 8 : undefined}
+                autoComplete={signup ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
             )}
             {signup && (
               <>
-                <label>
-                  Confirm password
-                  <input
-                    type="password"
-                    required
-                    disabled={pending}
-                    autoComplete="new-password"
-                    value={confirmation}
-                    onChange={(e) => setConfirmation(e.target.value)}
-                  />
-                </label>
+                <PasswordField
+                  label="Confirm password"
+                  disabled={pending}
+                  autoComplete="new-password"
+                  value={confirmation}
+                  onChange={(e) => setConfirmation(e.target.value)}
+                />
                 <small>
                   Verify your email to start. Daymark’s owner will receive your email address and signup
                   time, not your planner entries.
