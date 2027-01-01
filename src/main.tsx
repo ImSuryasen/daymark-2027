@@ -22,6 +22,7 @@ import {
   areas,
   empty,
   kinds,
+  overviewLayout,
   periods,
   range,
   schema,
@@ -43,8 +44,19 @@ import { useCalendar } from './calendar'
 import { references } from './ledger'
 import { pendingTodo } from './todo'
 import './style.css'
+import './workspace.css'
 
 type Page = Area | 'Overview' | 'Planner' | 'Settings'
+const defaults: Record<Page, Period> = {
+  Overview: 'Week',
+  Planner: 'Week',
+  Business: 'Month',
+  Health: 'Day',
+  Professional: 'Month',
+  Academic: 'Month',
+  Finance: 'Month',
+  Settings: 'Week',
+}
 const titles = {
   ...labels,
   Overview: 'Life overview',
@@ -165,10 +177,10 @@ function Shell({ owner }: { owner: string | null }) {
     location.search.includes('state=') ? 'Settings' : 'Overview',
   )
   const calendar = useCalendar(owner, snapshot?.data.rows)
-  const [date, setDate] = useState(startDate)
-  const generalPeriod = useState<Period>('Year')
-  const financePeriod = useState<Period>('Month')
-  const [period, setPeriod] = page === 'Finance' ? financePeriod : generalPeriod
+  const [views, setViews] = useState<Partial<Record<Page, { date: string; period: Period }>>>({})
+  const { date, period } = views[page] ?? { date: startDate(), period: defaults[page] }
+  const setDate = (next: string) => setViews((v) => ({ ...v, [page]: { date: next, period } }))
+  const setPeriod = (next: Period) => setViews((v) => ({ ...v, [page]: { date, period: next } }))
   const [drawer, menu] = useState(false)
   const [draft, edit] = useState<Draft>()
   const [layout, customize] = useState<Data['layout']>()
@@ -425,7 +437,12 @@ function Shell({ owner }: { owner: string | null }) {
             ? Settings2
             : icons[p]
     return (
-      <button key={p} className={p === page ? 'active' : ''} onClick={() => go(p)}>
+      <button
+        key={p}
+        aria-current={p === page ? 'page' : undefined}
+        className={p === page ? 'active' : ''}
+        onClick={() => go(p)}
+      >
         <Icon size={18} />
         {p === 'Overview' ? 'Overview' : titles[p]}
       </button>
@@ -497,10 +514,7 @@ function Shell({ owner }: { owner: string | null }) {
         </header>
         <div className="body">
           <div className="row heading wrap">
-            <div>
-              <h1>{titles[page]}</h1>
-              {page === 'Overview' && <p>Five areas, one year in focus.</p>}
-            </div>
+            <h1>{titles[page]}</h1>
             {page !== 'Settings' && (
               <div className="controls inline">
                 <div className="segmented">
@@ -530,11 +544,16 @@ function Shell({ owner }: { owner: string | null }) {
                     <ChevronRight size={15} />
                   </button>
                 </div>
+                {date !== startDate() && (
+                  <button className="link" onClick={() => setDate(startDate())}>
+                    Today
+                  </button>
+                )}
                 {page === 'Overview' && (
                   <button
                     className="secondary"
                     aria-label="Customize overview"
-                    onClick={() => customize(data.layout)}
+                    onClick={() => customize(overviewLayout(data))}
                   >
                     <SlidersHorizontal size={16} />
                   </button>
@@ -563,14 +582,6 @@ function Shell({ owner }: { owner: string | null }) {
                 </button>
               </div>
             )}
-          {!rows.length && page === 'Overview' && (
-            <Card title="Start your year">
-              <p>Your planner is empty. Add an entry in any area to get started.</p>
-              <button className="primary" onClick={addEntry}>
-                Add first entry
-              </button>
-            </Card>
-          )}
           {page === 'Overview' && <Dashboard {...props} />}
           {page === 'Planner' && <Planner {...props} />}
           {area && <Channel key={area} {...props} area={area} project={project} select={select} />}
@@ -833,7 +844,11 @@ function Shell({ owner }: { owner: string | null }) {
               )}
             </div>
           ))}
-          <button className="primary" disabled={busy} onClick={() => persist({ ...data, layout })}>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => persist({ ...data, layout, customLayout: true })}
+          >
             Save layout
           </button>
         </Modal>

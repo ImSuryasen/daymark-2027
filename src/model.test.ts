@@ -1,10 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  agenda,
   areas,
+  habitProgress,
   empty,
   entry,
   options,
+  overviewLayout,
+  periodName,
   range,
   reservePlan,
   schema,
@@ -15,6 +19,50 @@ import {
 import { financeCSV, readFinance } from './storage.ts'
 
 const base = { area: 'Finance', date: '2027-01-01', title: 'Example' } as const
+test('agenda orders by deadline and priority, carrying only missed deadlines into the current week', () => {
+  const task = entry({ ...base, kind: 'Task' })
+  const rows = [
+    { ...task, title: 'Next week', dueDate: '2027-01-04' },
+    { ...task, title: 'Normal' },
+    { ...task, title: 'Priority', date: '2026-12-10', priority: 'High' as const, dueDate: '2027-01-01' },
+    { ...task, title: 'Late', date: '2026-12-25', dueDate: '2026-12-26' },
+    { ...task, title: 'Old log', date: '2026-12-27' },
+    { ...task, title: 'Finished', done: true },
+  ]
+  const now = agenda(rows, base.date, 'Week', base.date)
+  assert.deepEqual(
+    now.open.map((r) => r.title),
+    ['Late', 'Priority', 'Normal'],
+  )
+  assert.equal(now.done, 1)
+  assert.deepEqual(
+    agenda(rows, '2027-01-05', 'Week', base.date).open.map((r) => r.title),
+    ['Next week'],
+  )
+  assert.equal(periodName(base.date, 'Week'), '28 Dec 2026 – 3 Jan, 2027')
+})
+test('habit totals include only scheduled checks in the selected period', () => {
+  const habit = entry({
+    ...base,
+    kind: 'Habit',
+    days: [5, 6],
+    checks: ['2026-12-26', '2027-01-01', '2027-01-03'],
+  })
+  assert.deepEqual(habitProgress([habit, { ...habit, archived: true }], base.date, 'Week'), {
+    expected: 2,
+    checked: 1,
+  })
+})
+test('the old default shows priorities first without overwriting a deliberate panel order', () => {
+  const data = schema.parse({
+    version: 1,
+    rows: [],
+    layout: ['Cash flow', 'Goal progress', 'Priorities', 'Weekly habits'],
+  })
+  assert.deepEqual(overviewLayout(data).slice(0, 2), ['Priorities', 'Weekly habits'])
+  assert.deepEqual(overviewLayout({ ...data, customLayout: true }), data.layout)
+  assert.deepEqual(overviewLayout({ ...data, layout: ['Goal progress'] }), ['Goal progress'])
+})
 test('the editor limits new entries by area without rejecting older planning records', () => {
   assert.ok(options('Business').includes('Lead'))
   assert.ok(!options('Business').includes('Habit'))

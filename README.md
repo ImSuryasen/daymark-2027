@@ -26,10 +26,12 @@ The website and its JavaScript are public. Never put a database password, servic
 
 - In **Add entry**, choose an area to see its specific entry types first, then a short Planning group. Older entries remain editable. Use **Planner & reviews** for plans and reviews in any area.
 - Business distinguishes customer interviews, leads, customer feedback, product launches and milestones from Professional job interviews, meetings, certifications and achievements. Health measures water in ml and body measurements in cm, and supports appointments. Academic includes lectures, revision hours, quizzes and percentage grades. Revision counts toward study hours.
-- Pick a date and Day, Week (Monday first), Month or Year. Times are IST. The overview uses that period for cash and tasks, plus current goal progress and the selected week's habits. The reserve chart compares cumulative logged savings with the annual plan; future months carry the last balance, not assumed deposits.
+- **Overview** and **Planner & reviews** start on the current week (Monday first). **Health & fitness** starts on today; the other areas start on the current month. Date and period choices stay with each page while you navigate. Times are IST.
+- **Agenda** uses the due date when present, otherwise the entry date. Earlier missed deadlines also appear in the current period. Use the checkboxes to complete tasks and record habits, or select a title to edit it. **Records** uses entry dates, with search, type filters and an **All dates** option.
+- **Overview** shows tasks and weekly habits first by default. Select an area card for details, or use **Customize overview** to hide or reorder panels. Goal progress reflects active goals; the reserve chart compares logged savings with the annual plan, not assumed deposits.
 - Finance opens in Month view. Change the date or period to review the consolidated picture. Activity covers the selected period; balances include entries through its last day. See [Finance & investing](#finance--investing).
 - Add goals with units, then edit current progress as you review. Tasks can repeat as independent dated entries. Habits use weekday checkboxes. **Planner & reviews** calculates summaries when opened, not via a background job. Choose a period, write a plan or rate a review and capture next steps.
-- Create an Idea in Business to get its own tab. Add entries inside that tab. Select General for unassigned work. Each area's Records view supports search, type filters, all dates and editing.
+- Create an Idea in Business and choose it in the workspace selector to keep its records, exports and chat separate. **General** shows unassigned work. Area summaries link to focused sections such as Customers, Nutrition, Job search and Study.
 
 ## Finance & investing
 

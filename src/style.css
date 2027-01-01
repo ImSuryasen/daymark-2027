@@ -99,7 +99,6 @@ small {
 .status,
 .tag,
 .days,
-.tabs,
 .brand,
 .profile,
 .crumb,
@@ -320,10 +319,6 @@ header {
 .heading {
   margin-bottom: 6px;
 }
-.heading p {
-  margin: 6px 0 0;
-  font-size: 14px;
-}
 .controls {
   flex-wrap: wrap;
 }
@@ -332,16 +327,14 @@ header {
   padding: 10px;
 }
 .segmented,
-.days,
-.tabs {
+.days {
   border-radius: 10px;
   background: #e7edeb;
   padding: 4px;
   display: flex;
 }
 .segmented button,
-.days button,
-.tabs button {
+.days button {
   color: #627572;
   font-size: 12px;
   border-radius: 8px;
@@ -349,8 +342,7 @@ header {
   padding: 6px 13px;
 }
 .segmented button[aria-pressed='true'],
-.days button[aria-pressed='true'],
-.tabs button[aria-pressed='true'] {
+.days button[aria-pressed='true'] {
   color: #116a55;
   background: white;
   box-shadow: 0 1px 4px #1936301c;
@@ -392,113 +384,18 @@ header {
   height: 100%;
   cursor: pointer;
 }
-.summaries,
-.widgets,
-.measures {
+.widgets {
   display: grid;
   gap: var(--gap);
-  grid-template-columns: minmax(0, 1.57fr) repeat(3, minmax(0, 1fr));
-}
-.widgets {
   grid-template-columns: minmax(0, 1.57fr) minmax(0, 1fr);
 }
-.card,
-.summary,
-.reserve,
-.measures > div {
+.card {
   background: white;
   border: 1px solid var(--line);
   border-radius: 18px;
   box-shadow: 0 2px 5px #16362e03;
   min-width: 0;
   padding: 22px;
-}
-.summary,
-.reserve {
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  padding: 20px;
-  min-height: 171px;
-  justify-content: space-between;
-}
-.summary:hover,
-.reserve:hover {
-  box-shadow: 0 5px 16px #173f3414;
-}
-.summary .inline,
-.reserve .inline {
-  font-weight: 700;
-  font-size: 13px;
-  color: #526863;
-  gap: 8px;
-}
-.summary svg {
-  width: 18px;
-  height: 18px;
-  color: var(--tone);
-}
-.summary strong,
-.reserve strong,
-.measures strong {
-  font-weight: 800;
-  display: block;
-  font-size: clamp(21px, 2vw, 31px);
-  letter-spacing: -1px;
-  line-height: 1.25;
-  margin: 13px 0 4px;
-  overflow-wrap: anywhere;
-}
-.summary em {
-  color: var(--muted);
-  font-weight: 600;
-  font-size: 18px;
-  font-style: normal;
-}
-.summary small {
-  margin-bottom: auto;
-}
-.foot {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  margin-top: 19px;
-  font-size: 12px;
-  color: var(--green);
-  font-weight: 700;
-}
-.foot svg {
-  width: 15px;
-  height: 15px;
-}
-.reserve {
-  background: linear-gradient(115deg, #104637, #11654f);
-  color: #fff;
-  isolation: isolate;
-  overflow: hidden;
-  border: 0;
-  flex-direction: row;
-  align-items: center;
-  gap: 4px;
-}
-.reserve:hover,
-.reserve .inline {
-  color: #fff;
-}
-.reserve small {
-  color: #b9dacf;
-}
-.reserve .foot {
-  color: #aef1cd;
-}
-.reserve:before {
-  content: '';
-  position: absolute;
-  inset: -55% -55% -90% 34%;
-  background: repeating-radial-gradient(ellipse at center, transparent 0 8px, #90efbd1a 9px 10px);
-  transform: rotate(30deg);
-  z-index: -1;
 }
 .ring {
   flex-shrink: 0;
@@ -539,9 +436,6 @@ progress::-webkit-progress-value {
 }
 progress::-moz-progress-bar {
   background: var(--tone);
-}
-.summary progress {
-  margin: 24px 0 4px;
 }
 .card > progress {
   margin-top: 18px;
@@ -829,38 +723,6 @@ input[type='checkbox'] {
   border: 0;
   width: 160px;
 }
-.measures {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.measures strong {
-  font-size: 24px;
-}
-.allocations {
-  margin-top: 22px;
-}
-.allocations button,
-.reviewline {
-  display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr;
-  width: 100%;
-  gap: 10px;
-  text-align: left;
-  align-items: center;
-  margin-top: 14px;
-  font-size: 13px;
-}
-.allocations b,
-.reviewline small {
-  text-align: right;
-}
-.tabs {
-  overflow: auto;
-  align-self: start;
-  max-width: 100%;
-}
-.tabs button {
-  white-space: nowrap;
-}
 .note,
 .food,
 article {
@@ -931,10 +793,6 @@ dialog::backdrop {
   .card {
     padding: 26px;
   }
-  .summary,
-  .reserve {
-    padding: 24px;
-  }
 }
 @media (max-width: 1250px) {
   :root {
@@ -944,14 +802,8 @@ dialog::backdrop {
   aside {
     padding-inline: 11px;
   }
-  .summary,
-  .reserve,
-  .card,
-  .measures > div {
+  .card {
     padding: 17px;
-  }
-  .reserve .inline {
-    font-size: 12px;
   }
   .ring {
     width: 70px;
@@ -967,22 +819,8 @@ dialog::backdrop {
   }
 }
 @media (max-width: 1100px) {
-  .summaries,
-  .measures {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .widgets {
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  }
-  .summary,
-  .reserve {
-    min-height: 148px;
-  }
-  .ring {
-    width: 86px;
-  }
-  .heading p {
-    display: none;
   }
   .segmented button {
     padding-inline: 9px;
@@ -1032,9 +870,6 @@ dialog::backdrop {
     flex-direction: column;
     gap: 16px;
   }
-  .heading p {
-    display: block;
-  }
   .balances {
     gap: 14px;
   }
@@ -1055,25 +890,11 @@ dialog::backdrop {
   .plot small {
     font-size: 10px;
   }
-  .summary,
-  .reserve {
-    padding: 15px;
-  }
-  .ring {
-    width: 62px;
-  }
   .ring b {
     font-size: 15px;
   }
-  .summary .inline,
-  .reserve .inline {
-    font-size: 12px;
-  }
   .card {
     border-radius: 15px;
-  }
-  .measures strong {
-    font-size: 20px;
   }
 }
 @media (max-width: 550px) {
@@ -1106,46 +927,6 @@ dialog::backdrop {
     min-height: 35px;
     padding: 8px 10px;
   }
-  .summaries {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .reserve,
-  .summary.Finance {
-    grid-column: 1/-1;
-  }
-  .reserve {
-    min-height: 140px;
-    padding: 18px;
-  }
-  .reserve strong {
-    font-size: 26px;
-  }
-  .ring {
-    width: 87px;
-  }
-  .ring b {
-    font-size: 18px;
-  }
-  .summary.Finance {
-    min-height: 0;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: 6px;
-  }
-  .summary.Finance strong,
-  .summary.Finance .foot {
-    margin: 0;
-  }
-  .summary {
-    min-height: 130px;
-  }
-  .summary strong {
-    margin-top: 9px;
-  }
-  .summary progress {
-    margin-top: 15px;
-  }
   .controls .segmented {
     width: 100%;
   }
@@ -1168,12 +949,6 @@ dialog::backdrop {
   }
   .card > .row select {
     max-width: 115px;
-  }
-  .reviewline {
-    font-size: 11px;
-  }
-  .measures > div {
-    padding: 12px;
   }
   .form {
     gap: 12px;

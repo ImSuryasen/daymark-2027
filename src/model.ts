@@ -235,13 +235,14 @@ const message = chatReply.extend({
   project: z.string().optional(),
   question: z.string(),
 })
-export const widgets = ['Cash flow', 'Goal progress', 'Priorities', 'Weekly habits'] as const
+export const widgets = ['Priorities', 'Weekly habits', 'Goal progress', 'Cash flow'] as const
 export const schema = z
   .object({
     version: z.literal(1),
     rows: z.array(entrySchema),
     chats: z.array(message).default([]),
     layout: z.array(z.enum(widgets)).default([...widgets]),
+    customLayout: z.boolean().optional(),
     reserveTarget: z.number().nonnegative().default(0),
   })
   .superRefine(({ rows }, ctx) => {
@@ -265,6 +266,13 @@ export const schema = z
       ctx.addIssue({ code: 'custom', message: 'Missing or invalid business idea.' })
   })
 export type Data = z.infer<typeof schema>
+export function overviewLayout(data: Data): Data['layout'] {
+  // An earlier release stored its default order even when the user never customized it.
+  return !data.customLayout &&
+    data.layout.join('|') === 'Cash flow|Goal progress|Priorities|Weekly habits'
+    ? [...widgets]
+    : data.layout
+}
 export const empty = () => schema.parse({ version: 1, rows: [] })
 export const today = () =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
@@ -303,7 +311,7 @@ export const periodName = (d: string, p: Period) => {
     : p === 'Month'
       ? pretty(d, { month: 'long', year: 'numeric' })
       : p === 'Week'
-        ? `${pretty(start)} – ${pretty(end)}, ${end.slice(0, 4)}`
+        ? `${pretty(start)}${start.slice(0, 4) !== end.slice(0, 4) ? ` ${start.slice(0, 4)}` : ''} – ${pretty(end)}, ${end.slice(0, 4)}`
         : pretty(d, { day: 'numeric', month: 'short', year: 'numeric' })
 }
 export const rupees = (value: number) =>
@@ -320,6 +328,40 @@ export const ratio = (a: number, b: number) =>
 export const studyHours = (rows: Entry[]) => total(rows, 'Study') + total(rows, 'Revision')
 export const scheduled = (r: Entry, d: string) =>
   r.kind === 'Habit' && d >= r.date && (!r.end || d <= r.end) && r.days.includes(day(d))
+
+export const agendaDate = (r: Entry) => r.dueDate ?? r.date
+export function agenda(rows: Entry[], date: string, period: Period, now = today()) {
+  const span = range(date, period)
+  const priority = { High: 0, Normal: 1, Low: 2 }
+  const tasks = rows
+    .filter(actionable)
+    .sort(
+      (a, b) =>
+        agendaDate(a).localeCompare(agendaDate(b)) ||
+        priority[a.priority] - priority[b.priority] ||
+        (a.time ?? '24:00').localeCompare(b.time ?? '24:00'),
+    )
+  const current = tasks.filter((r) => inRange(agendaDate(r), span))
+  const overdue = inRange(now, span)
+    ? tasks.filter((r) => !r.done && !!r.dueDate && r.dueDate < span.start)
+    : []
+  const open = [...overdue, ...current.filter((r) => !r.done)]
+  return { current, open, overdue, done: current.filter((r) => r.done).length }
+}
+
+export function habitProgress(rows: Entry[], date: string, period: Period) {
+  const { start, end } = range(date, period)
+  let expected = 0,
+    checked = 0
+  for (const habit of rows.filter((r) => r.kind === 'Habit' && !r.archived)) {
+    for (let d = start; d <= end; d = shift(d, 1)) {
+      if (!scheduled(habit, d)) continue
+      expected++
+      if (habit.checks.includes(d)) checked++
+    }
+  }
+  return { expected, checked }
+}
 export function stats(rows: Entry[], date: string, period: Period) {
   const span = range(date, period)
   const current = rows.filter((r) => inRange(r.date, span))

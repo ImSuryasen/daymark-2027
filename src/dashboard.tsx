@@ -10,17 +10,25 @@ import {
   ChevronRight,
   ListChecks,
   Target,
-  ChartNoAxesCombined,
-  CircleDollarSign,
+  CalendarCheck,
+  CircleCheck,
+  LayoutGrid,
+  ListFilter,
+  Plus,
+  type LucideIcon,
   Pencil,
   Search,
-  CheckCheck,
 } from 'lucide-react'
 import {
   actionable,
+  agenda,
+  agendaDate,
   areas,
+  habitProgress,
+  inRange,
   isBillReminder,
   kindLabels,
+  overviewLayout,
   goalProgress,
   pretty,
   range,
@@ -31,9 +39,12 @@ import {
   series,
   shift,
   stats,
+  studyHours,
+  today,
   total,
   units,
   type Data,
+  type Draft,
   type Entry,
   type Area,
   type Period,
@@ -212,34 +223,112 @@ export function CashFlow({
     </Card>
   )
 }
-export function Habits({ data, date, change, edit }: Actions) {
+export type Interactive = Actions & { add: (draft: Draft) => void; busy: boolean }
+export type Section = readonly [string, LucideIcon]
+export function Sections({
+  name,
+  items,
+  selected,
+  select,
+}: {
+  name: string
+  items: readonly Section[]
+  selected: string
+  select: (name: string) => void
+}) {
+  return (
+    <nav className="money-nav sections" aria-label={`${name} sections`}>
+      {items.map(([title, Icon]) => (
+        <button key={title} aria-pressed={title === selected} onClick={() => select(title)}>
+          <Icon size={16} />
+          {title}
+        </button>
+      ))}
+    </nav>
+  )
+}
+export type Tile = [string, string | number, LucideIcon, () => void]
+export function Tiles({ items }: { items: Tile[] }) {
+  return (
+    <div className="flow-cards">
+      {items.map(([label, value, Icon, click], i) => (
+        <button key={label} onClick={click}>
+          <span className={`fin-icon ${['in', 'move', 'out', 'saved'][i]}`}>
+            <Icon size={18} />
+          </span>
+          <small>{label}</small>
+          <strong>{value}</strong>
+          <ArrowUpRight size={15} />
+        </button>
+      ))}
+    </div>
+  )
+}
+export function ProgressRing({ done, count }: { done: number; count: number }) {
+  const pct = ratio(done, count)
+  return (
+    <div className="ring" style={{ '--pct': pct + '%' } as CSSProperties}>
+      <b>{count ? `${pct}%` : '—'}</b>
+    </div>
+  )
+}
+export function Habits({
+  data,
+  date,
+  change,
+  edit,
+  add,
+  busy,
+  canAdd = true,
+}: Interactive & { canAdd?: boolean }) {
   const week = range(date, 'Week')
   const dates = Array.from({ length: 7 }, (_, i) => shift(week.start, i))
   const habits = data.rows.filter((r) => !r.archived && dates.some((d) => scheduled(r, d)))
+  const { checked, expected } = habitProgress(habits, date, 'Week')
   return (
     <Card
       title="Weekly habits"
       action={
+        canAdd && (
+          <button
+            disabled={busy}
+            className="link"
+            onClick={() => add({ area: 'Health', kind: 'Habit', date, title: '' })}
+          >
+            <Plus size={15} /> Habit
+          </button>
+        )
+      }
+    >
+      <div className="row habit-total">
         <small>
           {pretty(week.start)} – {pretty(week.end)}
         </small>
-      }
-    >
+        {expected > 0 && (
+          <b>
+            {checked} / {expected} checks
+          </b>
+        )}
+      </div>
+      <progress aria-label="Weekly habit progress" value={checked} max={expected || 1} />
       <div className="habits">
         <b />
         {dates.map((d) => (
-          <small key={d}>{pretty(d, { weekday: 'narrow' })}</small>
+          <small key={d} className={d === today() ? 'today' : ''}>
+            {pretty(d, { weekday: 'narrow' })}
+            <b>{Number(d.slice(-2))}</b>
+          </small>
         ))}
         {habits.map((r) => (
           <div key={r.id} className="contents">
-            <button className="truncate" onClick={() => edit(r)}>
+            <button title={r.title} className="truncate" onClick={() => edit(r)}>
               {r.title}
             </button>
             {dates.map((d) => (
               <button
                 key={d}
                 aria-label={`${r.title} ${d}`}
-                disabled={!scheduled(r, d)}
+                disabled={busy || !scheduled(r, d)}
                 aria-pressed={r.checks.includes(d)}
                 className="check"
                 onClick={() =>
@@ -255,58 +344,51 @@ export function Habits({ data, date, change, edit }: Actions) {
           </div>
         ))}
       </div>
-      {!habits.length && <p>No habits scheduled for this week.</p>}
+      {!habits.length && <p>No habits this week.</p>}
     </Card>
   )
 }
-export function Records({
-  rows,
-  edit,
-  change,
-  compact = false,
-}: { rows: Entry[]; compact?: boolean } & Pick<Actions, 'edit' | 'change'>) {
+export function Records({ rows, edit, change }: { rows: Entry[] } & Pick<Actions, 'edit' | 'change'>) {
   const [query, search] = useState('')
   const [filter, setFilter] = useState('')
   const [limit, setLimit] = useState(30)
-  const list = compact
-    ? rows
-    : rows.filter(
-        (r) =>
-          (!filter || filter === r.kind) &&
-          [r.title, r.category, r.notes, r.area, r.date, kindLabels[r.kind] ?? r.kind]
-            .join(' ')
-            .toLowerCase()
-            .includes(query.toLowerCase()),
-      )
+  const list = rows.filter(
+    (r) =>
+      (!filter || filter === r.kind) &&
+      [r.title, r.category, r.notes, r.area, r.date, kindLabels[r.kind] ?? r.kind]
+        .join(' ')
+        .toLowerCase()
+        .includes(query.toLowerCase()),
+  )
   return (
     <>
-      {!compact && (
-        <div className="filters">
-          <label className="search">
-            <Search size={15} />
-            <input placeholder="Search records" value={query} onChange={(e) => search(e.target.value)} />
-          </label>
-          <select aria-label="Filter by type" value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="">All types</option>
-            {Array.from(new Set(rows.map((r) => r.kind)))
-              .sort()
-              .map((k) => (
-                <option key={k} value={k}>
-                  {kindLabels[k] ?? k}
-                </option>
-              ))}
-          </select>
-          <small>{list.length} entries</small>
-        </div>
-      )}
+      <div className="filters">
+        <label className="search">
+          <Search size={15} />
+          <input placeholder="Search records" value={query} onChange={(e) => search(e.target.value)} />
+        </label>
+        <select aria-label="Filter by type" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <option value="">All types</option>
+          {Array.from(new Set(rows.map((r) => r.kind)))
+            .sort()
+            .map((k) => (
+              <option key={k} value={k}>
+                {kindLabels[k] ?? k}
+              </option>
+            ))}
+        </select>
+        <small>
+          {list.length} {list.length === 1 ? 'entry' : 'entries'}
+        </small>
+      </div>
       <div className="tablewrap">
         <table>
           <thead>
             <tr>
-              <th>{compact ? 'Task' : 'Entry'}</th>
-              {!compact && <th>Type</th>}
+              <th>Entry</th>
+              <th>Type</th>
               <th>Date</th>
-              <th>{compact ? 'Priority' : 'Value / status'}</th>
+              <th>Value / status</th>
               <th />
             </tr>
           </thead>
@@ -339,14 +421,18 @@ export function Records({
                       </button>
                     </div>
                   </td>
-                  {!compact && <td>{kindLabels[r.kind] ?? r.kind}</td>}
+                  <td>{kindLabels[r.kind] ?? r.kind}</td>
                   <td>
-                    {pretty(r.date)}
-                    {r.date.slice(0, 4) !== '2027' && ` ${r.date.slice(0, 4)}`}
-                    <small>
-                      {r.time}
-                      {r.calendar && ` · Calendar (${r.calendar.duration} min)`}
-                    </small>
+                    <span>
+                      {pretty(r.date)}
+                      {r.date.slice(0, 4) !== '2027' && ` ${r.date.slice(0, 4)}`}
+                    </span>
+                    {r.time && (
+                      <small>
+                        {r.time}
+                        {r.calendar && ` · Calendar (${r.calendar.duration} min)`}
+                      </small>
+                    )}
                     {r.dueDate && (
                       <small>
                         Due {pretty(r.dueDate, { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -381,13 +467,7 @@ export function Records({
           </tbody>
         </table>
       </div>
-      {!list.length && (
-        <p>
-          {compact
-            ? 'No open tasks in this period.'
-            : 'No matching records. Add an entry or adjust your filters.'}
-        </p>
-      )}
+      {!list.length && <p>{filter || query ? 'No matches.' : 'No entries yet.'}</p>}
       {list.length > limit && (
         <button className="link" onClick={() => setLimit(limit + 30)}>
           Show more
@@ -396,121 +476,311 @@ export function Records({
     </>
   )
 }
-export function Dashboard(props: Actions) {
-  const { data, date, period, go } = props
-  const { income, expense, goals, tasks, done, reserve, span } = stats(data.rows, date, period)
-  const funded = ratio(reserve, data.reserveTarget)
-  const cash = income - expense
-  const open = tasks.filter((r) => !r.done).sort((a, b) => a.date.localeCompare(b.date))
-  const saved = total(
-    data.rows.filter((r) => r.date < span.start),
-    'Reserve',
-  )
+export function EntryList({
+  rows,
+  edit,
+  change,
+  busy,
+  empty = 'No entries yet.',
+}: Pick<Interactive, 'edit' | 'change' | 'busy'> & { rows: Entry[]; empty?: string }) {
+  const now = today()
   return (
-    <>
-      <div className="summaries">
-        <button className="reserve" onClick={() => go('Finance')}>
-          <div>
-            <span className="inline">
-              <Wallet size={17} /> Emergency reserve
-            </span>
-            <strong>{rupees(reserve)}</strong>
-            <small>
-              {data.reserveTarget ? `of ${rupees(data.reserveTarget)} target` : 'No target set'}
-            </small>
-            <span className="foot">
-              {reserve >= saved ? '+' : ''}
-              {rupees(reserve - saved)} this {period.toLowerCase()}
-            </span>
-          </div>
-          <div className="ring" style={{ '--pct': funded + '%' } as CSSProperties}>
-            <b>{data.reserveTarget ? `${funded}%` : '—'}</b>
-          </div>
-        </button>
-        <button className="summary Finance" onClick={() => go('Finance')}>
-          <span className="inline">
-            <CircleDollarSign />
-            Net cash flow
-          </span>
-          <strong>{rupees(cash)}</strong>
-          <small>
-            {income ? `${Math.round((cash / income) * 100)}% of income` : 'Income less expenses'}
-          </small>
-          <span className="foot">
-            <ChartNoAxesCombined size={16} /> View finances <ArrowUpRight size={14} />
-          </span>
-        </button>
-        <button className="summary Academic" onClick={() => go('Planner')}>
-          <span className="inline">
-            <ListChecks />
-            Tasks done
-          </span>
-          <strong>
-            {done} <em>/ {tasks.length}</em>
-          </strong>
-          <small>{open.length} remaining</small>
-          <progress max="100" value={ratio(done, tasks.length)} />
-        </button>
-        <button className="summary Business" onClick={() => go('Planner')}>
-          <span className="inline">
-            <Target />
-            Active goals
-          </span>
-          <strong>{goals.length}</strong>
-          <small>{goalProgress(goals)}% average progress</small>
-          <progress max="100" value={goalProgress(goals)} />
-        </button>
-      </div>
-      <div className="widgets">
-        {data.layout.map((w) => {
-          if (w === 'Cash flow') return <CashFlow key={w} {...props} />
-          if (w === 'Weekly habits') return <Habits key={w} {...props} />
-          if (w === 'Priorities')
-            return (
-              <Card
-                key={w}
-                title="Open priorities"
-                action={
-                  <button className="link" onClick={() => go('Planner')}>
-                    Planner <ChevronRight size={15} />
-                  </button>
-                }
+    <div className="entry-list">
+      {!rows.length && <p>{empty}</p>}
+      {rows.map((r) => {
+        const task = actionable(r)
+        const date = task ? agendaDate(r) : r.date
+        const late = task && !r.done && r.dueDate && r.dueDate < now
+        return (
+          <div className="entry-line" key={r.id}>
+            {task ? (
+              <button
+                className="check"
+                disabled={busy}
+                aria-label={`Complete ${r.title}`}
+                aria-pressed={r.done}
+                onClick={() => change({ ...r, done: !r.done })}
               >
-                <Records {...props} rows={open.slice(0, 5)} compact />
-              </Card>
-            )
-          return (
-            <Card
-              key={w}
-              title={w}
-              action={
-                <span className="tag">
-                  <CheckCheck size={14} /> All active
-                </span>
-              }
-            >
-              <div className="balances">
-                {areas.map((area) => {
-                  const list = goals.filter((r) => r.area === area)
-                  const pct = goalProgress(list)
-                  return (
-                    <button key={area} className={'balance ' + area} onClick={() => go(area)}>
-                      <Badge area={area} />
-                      <div>
-                        <div className="row">
-                          {labels[area]}
-                          <b>{list.length ? pct + '%' : '—'}</b>
-                        </div>
-                        <progress max="100" value={pct} />
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
-            </Card>
-          )
-        })}
+                {r.done && <Check size={14} />}
+              </button>
+            ) : (
+              <Badge area={r.area} />
+            )}
+            <button onClick={() => edit(r)} className="entry-open">
+              <span>
+                <b className={r.done ? 'done' : ''}>{r.title}</b>
+                <small>
+                  {r.area} · {kindLabels[r.kind] ?? r.kind}
+                  {r.priority === 'High' ? ' · High' : ''}
+                </small>
+              </span>
+              <span className={late ? 'late' : ''}>
+                {late ? 'Overdue · ' : r.dueDate ? 'Due ' : ''}
+                {date === now ? 'Today' : pretty(date)}
+                <small>
+                  {r.time ??
+                    (units[r.kind]?.startsWith('₹')
+                      ? rupees(r.amount)
+                      : units[r.kind]
+                        ? `${r.amount} ${units[r.kind]}`
+                        : '')}
+                </small>
+              </span>
+              <ChevronRight size={14} />
+            </button>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export function Focus({ rows, view, ...props }: Interactive & { rows: Entry[]; view: () => void }) {
+  const { current, open, done, overdue } = agenda(rows, props.date, props.period)
+  const now = today()
+  return (
+    <section className="wealth focus">
+      <div className="row">
+        <div>
+          <span className="inline">
+            <ListChecks size={18} /> Tasks & deadlines
+          </span>
+          <strong>{open.length} open</strong>
+          <small>
+            {done} done · {open.filter((r) => r.dueDate && r.dueDate < now).length} overdue
+          </small>
+        </div>
+        <ProgressRing done={done} count={current.length + overdue.length} />
       </div>
-    </>
+      <EntryList
+        rows={open.slice(0, 3)}
+        {...props}
+        empty={done ? 'All tasks complete.' : 'No tasks scheduled.'}
+      />
+      <div className="row">
+        <button className="inline" onClick={view}>
+          View agenda <ChevronRight size={15} />
+        </button>
+      </div>
+    </section>
+  )
+}
+
+export function Agenda({
+  rows,
+  initialFilter = 'Open',
+  ...props
+}: Interactive & { rows: Entry[]; initialFilter?: 'Open' | 'Done' | 'All' }) {
+  const [filter, set] = useState<string>(initialFilter)
+  const { current, overdue, open } = agenda(rows, props.date, props.period)
+  const visible =
+    filter === 'Open'
+      ? open
+      : filter === 'Done'
+        ? current.filter((r) => r.done)
+        : [...overdue, ...current]
+  return (
+    <Card
+      title="Agenda"
+      action={
+        <div className="segmented">
+          {['Open', 'Done', 'All'].map((f) => (
+            <button key={f} aria-pressed={filter === f} onClick={() => set(f)}>
+              {f}
+            </button>
+          ))}
+        </div>
+      }
+    >
+      <EntryList {...props} rows={visible} empty="No matching tasks." />
+    </Card>
+  )
+}
+
+export function Goals({
+  goals,
+  edit,
+  action,
+}: {
+  goals: Entry[]
+  edit: Actions['edit']
+  action?: ReactNode
+}) {
+  return (
+    <Card title="Goal progress" action={action}>
+      <div className="balances">
+        {goals.map((g) => (
+          <button key={g.id} className={`balance ${g.area}`} onClick={() => edit(g)}>
+            <Badge area={g.area} />
+            <div>
+              <div className="row">
+                <span>{g.title}</span>
+                <b>{ratio(g.amount, g.target ?? 0)}%</b>
+              </div>
+              <progress aria-label={g.title} max={g.target} value={g.amount} />
+              <small>
+                {g.amount} / {g.target} {g.category}
+              </small>
+            </div>
+          </button>
+        ))}
+      </div>
+      {!goals.length && <p>No active goals.</p>}
+    </Card>
+  )
+}
+
+export function RecordPanel({ rows, title, ...props }: Interactive & { rows: Entry[]; title: string }) {
+  const [all, toggle] = useState(false)
+  const span = range(props.date, props.period)
+  const visible = rows
+    .filter((r) => all || ['Goal', 'Habit', 'Idea', 'Course'].includes(r.kind) || inRange(r.date, span))
+    .sort((a, b) => b.date.localeCompare(a.date))
+  return (
+    <Card
+      title={title}
+      action={
+        <button className="link" aria-pressed={all} onClick={() => toggle(!all)}>
+          {all ? 'Use period' : 'All dates'}
+        </button>
+      }
+    >
+      <Records key={`${props.date}:${props.period}:${all}`} {...props} rows={visible} />
+    </Card>
+  )
+}
+
+export const homeSections: Section[] = [
+  ['Summary', LayoutGrid],
+  ['Agenda', ListChecks],
+  ['Habits', CalendarCheck],
+  ['Goals', Target],
+  ['Records', ListFilter],
+]
+export function Dashboard(props: Interactive) {
+  const { data, date, period, go, add, edit } = props
+  const [view, select] = useState('Summary')
+  const { current, income, expense, goals, reserve } = stats(data.rows, date, period)
+  const layout = overviewLayout(data)
+  const actions =
+    (kind: Draft['kind'], area: Area = 'Professional') =>
+    () =>
+      add({ kind, area, date, title: '' })
+  const focus = <Focus {...props} rows={data.rows} view={() => select('Agenda')} />
+  const habits = <Habits {...props} />
+  const profiles: Record<Area, [string, string]> = {
+    Finance: [rupees(income - expense), 'Net cash flow'],
+    Business: [String(current.filter((r) => r.kind === 'Lead').length), 'Leads'],
+    Health: [`${total(current, 'Workout')} min`, 'Activity'],
+    Professional: [`${total(current, 'Practice')} min`, 'Practice'],
+    Academic: [`${studyHours(current)} h`, 'Study'],
+  }
+  const panels: Record<Data['layout'][number], ReactNode> = {
+    Priorities: focus,
+    'Weekly habits': habits,
+    'Cash flow': <CashFlow {...props} />,
+    'Goal progress': (
+      <Goals
+        edit={edit}
+        goals={goals.slice(0, 5)}
+        action={
+          <button className="link" onClick={() => select('Goals')}>
+            All goals <ChevronRight size={14} />
+          </button>
+        }
+      />
+    ),
+  }
+  const panelRow = (names: Data['layout']) =>
+    names.length > 0 && (
+      <div className="widgets panel-pair">
+        {names.map((name) => (
+          <div className="contents" key={name}>
+            {panels[name]}
+          </div>
+        ))}
+      </div>
+    )
+  return (
+    <div className="space stack">
+      <Sections name="Overview" items={homeSections} selected={view} select={select} />
+      <div className="row wrap fin-actions">
+        <div className="inline wrap">
+          <button className="secondary" onClick={actions('Task')}>
+            <Plus size={14} />
+            Task
+          </button>
+          <button className="secondary" onClick={actions('Goal')}>
+            <Plus size={14} />
+            Goal
+          </button>
+          {!layout.includes('Weekly habits') && view !== 'Habits' && (
+            <button className="secondary" onClick={actions('Habit', 'Health')}>
+              <Plus size={14} />
+              Habit
+            </button>
+          )}
+        </div>
+        <button className="link" onClick={() => go('Planner')}>
+          Planner <ChevronRight size={15} />
+        </button>
+      </div>
+      {view === 'Summary' && (
+        <>
+          {panelRow(layout.slice(0, 2))}
+          <div className="row wrap">
+            <h2>Life areas</h2>
+            <button className="link" onClick={goals.length ? () => select('Goals') : actions('Goal')}>
+              <Target size={16} />
+              {goals.length ? `${goalProgress(goals)}% goal progress` : 'Set a goal'}
+            </button>
+          </div>
+          <div className="area-strip">
+            {areas.map((area) => {
+              const list = goals.filter((r) => r.area === area)
+              return (
+                <button key={area} className={`card ${area}`} onClick={() => go(area)}>
+                  <span className="row">
+                    <Badge area={area} />
+                    <ArrowUpRight size={15} />
+                  </span>
+                  <b>{labels[area]}</b>
+                  <strong>{profiles[area][0]}</strong>
+                  <small>{profiles[area][1]}</small>
+                  <progress max="100" value={goalProgress(list)} aria-label={`${area} goal progress`} />
+                  <small>{list.length ? `${goalProgress(list)}% progress` : 'No goals'}</small>
+                </button>
+              )
+            })}
+          </div>
+          <div className="row wrap overview-links">
+            <button className="inline" onClick={() => go('Finance')}>
+              <Wallet size={16} />
+              Reserve {rupees(reserve)}
+              {data.reserveTarget > 0 ? ` / ${rupees(data.reserveTarget)}` : ''}
+            </button>
+            <button className="inline" onClick={() => select('Goals')}>
+              <CircleCheck size={16} />
+              {goals.length} active goals
+            </button>
+          </div>
+          {panelRow(layout.slice(2))}
+        </>
+      )}
+      {view === 'Agenda' && <Agenda {...props} rows={data.rows} />}
+      {view === 'Habits' && habits}
+      {view === 'Goals' && (
+        <Goals
+          edit={edit}
+          goals={goals}
+          action={
+            <button className="link" onClick={actions('Goal')}>
+              + Goal
+            </button>
+          }
+        />
+      )}
+      {view === 'Records' && <RecordPanel {...props} rows={data.rows} title="All areas" />}
+    </div>
   )
 }
