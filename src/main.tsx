@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowDown,
@@ -23,6 +23,7 @@ import {
   areas,
   empty,
   kinds,
+  noteLimit,
   overviewLayout,
   periods,
   range,
@@ -35,11 +36,13 @@ import {
   type Data,
   type Draft,
   type Entry,
+  type Notes,
   type Period,
+  type Reflection,
 } from './model'
 import { Dashboard, icons, labels, Card } from './dashboard'
 import { Planner, Channel } from './workspace'
-import { Editor } from './editor'
+import { Editor, NotesEditor } from './editor'
 import { db, download, explain, financeCSV, load, readFinance, save, type Snapshot } from './storage'
 import { useCalendar } from './calendar'
 import { references } from './ledger'
@@ -78,6 +81,7 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
   return (
     <dialog
       ref={ref}
+      aria-label={title}
       onCancel={(e) => {
         e.preventDefault()
         close()
@@ -91,6 +95,78 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
       </div>
       {children}
     </dialog>
+  )
+}
+function ReflectionDialog({
+  target: { date, kind },
+  data,
+  save,
+  close,
+  busy,
+  live,
+  alert,
+}: {
+  target: Reflection
+  data: Data
+  save: (next: Data) => Promise<boolean>
+  close: () => void
+  busy: boolean
+  live: boolean
+  alert: ReactNode
+}) {
+  const original = data.reflections[date]?.[kind]
+  const [value, setValue] = useState<Notes>(original ?? { notes: '' })
+  const [saved, setSaved] = useState(value)
+  const changed = saved !== value
+  function dismiss() {
+    if (!busy && (!changed || confirm('Discard unsaved changes?'))) close()
+  }
+  async function store() {
+    const reflections = { ...data.reflections }
+    const day = { ...reflections[date] }
+    if (value.notes.trim()) day[kind] = value
+    else {
+      if (!confirm(`Remove this ${kind.toLowerCase()}?`)) return
+      delete day[kind]
+    }
+    if (Object.keys(day).length) reflections[date] = day
+    else delete reflections[date]
+    if (await save({ ...data, reflections })) setSaved(value)
+  }
+  return (
+    <Modal title={`${kind} · ${periodName(date, 'Day')}`} close={dismiss}>
+      {alert}
+      <div className="form entry-form writing">
+        <Suspense fallback={<small className="full">Loading notes…</small>}>
+          <NotesEditor value={value} onChange={setValue} />
+        </Suspense>
+        <div className="full row wrap">
+          <small role="status">
+            {changed
+              ? 'Unsaved changes'
+              : original
+                ? live
+                  ? 'Saved'
+                  : 'Saved in preview'
+                : 'Private to you'}
+          </small>
+          <div className="inline">
+            <button className="secondary" disabled={busy} onClick={dismiss}>
+              Close
+            </button>
+            <button
+              className="primary"
+              disabled={
+                busy || !changed || value.notes.length > noteLimit || (!original && !value.notes.trim())
+              }
+              onClick={store}
+            >
+              {busy ? 'Saving…' : original && !value.notes.trim() ? 'Remove' : 'Save'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Modal>
   )
 }
 function AccountAccess() {
@@ -285,6 +361,7 @@ function Shell({ owner }: { owner: string | null }) {
   const setPeriod = (next: Period) => setViews((v) => ({ ...v, [page]: { date, period: next } }))
   const [drawer, menu] = useState(false)
   const [draft, edit] = useState<Draft>()
+  const [reflection, reflect] = useState<Reflection>()
   const [layout, customize] = useState<Data['layout']>()
   const [project, select] = useState('')
   const [busy, wait] = useState(false)
@@ -320,7 +397,7 @@ function Shell({ owner }: { owner: string | null }) {
     }
   }
   useEffect(() => {
-    if (!owner || busy || draft || layout) return
+    if (!owner || busy || draft || layout || reflection) return
     let active = true
     const refresh = async (pull = false) => {
       if (pull) wait(true)
@@ -341,7 +418,7 @@ function Shell({ owner }: { owner: string | null }) {
       active = false
       window.removeEventListener('focus', onFocus)
     }
-  }, [owner, busy, draft, layout, todoAccount])
+  }, [owner, busy, draft, layout, reflection, todoAccount])
   useEffect(() => {
     if (!notice) return
     const id = setTimeout(() => notify(''), 3800)
@@ -663,7 +740,7 @@ function Shell({ owner }: { owner: string | null }) {
               </div>
             )}
           </div>
-          {!draft && !layout && alert}
+          {!draft && !layout && !reflection && alert}
           {live && !draft && page !== 'Settings' && !busy && (todoError || pending > 0) && (
             <div className="row error wrap" role="alert">
               <span>{todoError || `${pending} entries waiting for Microsoft To Do`}</span>
@@ -685,7 +762,7 @@ function Shell({ owner }: { owner: string | null }) {
               </div>
             )}
           {page === 'Overview' && <Dashboard {...props} />}
-          {page === 'Planner' && <Planner {...props} />}
+          {page === 'Planner' && <Planner {...props} reflect={reflect} setDate={setDate} />}
           {area && <Channel key={area} {...props} area={area} project={project} select={select} />}
           {page === 'Settings' && (
             <div className="stack">
@@ -888,6 +965,17 @@ function Shell({ owner }: { owner: string | null }) {
         <div className="toast" role="status">
           {notice}
         </div>
+      )}
+      {reflection && (
+        <ReflectionDialog
+          target={reflection}
+          data={data}
+          busy={busy}
+          live={live}
+          alert={alert}
+          close={() => reflect(undefined)}
+          save={(next) => persist(next, 'Reflection saved', false)}
+        />
       )}
       {draft && (
         <Modal title={draft.id ? 'Edit entry' : 'New entry'} close={close}>

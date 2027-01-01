@@ -26,7 +26,7 @@ import { explain, lookup } from './storage'
 import { amountLabel, FinanceFields } from './finance-fields'
 import { references } from './ledger'
 
-const NotesEditor = lazy(() => import('./notes-editor'))
+export const NotesEditor = lazy(() => import('./notes-editor'))
 
 export function Editor({
   draft,

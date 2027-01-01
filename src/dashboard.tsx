@@ -41,6 +41,7 @@ import {
   stats,
   studyHours,
   today,
+  toggleHabit,
   total,
   units,
   type Data,
@@ -331,12 +332,7 @@ export function Habits({
                 disabled={busy || !scheduled(r, d)}
                 aria-pressed={r.checks.includes(d)}
                 className="check"
-                onClick={() =>
-                  change({
-                    ...r,
-                    checks: r.checks.includes(d) ? r.checks.filter((s) => s !== d) : [...r.checks, d],
-                  })
-                }
+                onClick={() => change(toggleHabit(r, d))}
               >
                 {r.checks.includes(d) && <Check size={13} />}
               </button>
@@ -348,18 +344,26 @@ export function Habits({
     </Card>
   )
 }
-export function Records({ rows, edit, change }: { rows: Entry[] } & Pick<Actions, 'edit' | 'change'>) {
+type RecordOptions = {
+  rows: Entry[]
+  reports?: (matches: (row: Entry) => boolean, filtered: boolean) => ReactNode
+}
+export function Records({
+  rows,
+  edit,
+  change,
+  reports,
+}: RecordOptions & Pick<Actions, 'edit' | 'change'>) {
   const [query, search] = useState('')
   const [filter, setFilter] = useState('')
   const [limit, setLimit] = useState(30)
-  const list = rows.filter(
-    (r) =>
-      (!filter || filter === r.kind) &&
-      [r.title, r.category, r.notes, r.area, r.date, kindLabels[r.kind] ?? r.kind]
-        .join(' ')
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-  )
+  const matches = (r: Entry) =>
+    (!filter || filter === r.kind) &&
+    [r.title, r.category, r.notes, r.area, r.date, kindLabels[r.kind] ?? r.kind]
+      .join(' ')
+      .toLowerCase()
+      .includes(query.toLowerCase())
+  const list = rows.filter(matches)
   return (
     <>
       <div className="filters">
@@ -381,6 +385,7 @@ export function Records({ rows, edit, change }: { rows: Entry[] } & Pick<Actions
           {list.length} {list.length === 1 ? 'entry' : 'entries'}
         </small>
       </div>
+      {reports?.(matches, !!(filter || query))}
       <div className="tablewrap">
         <table>
           <thead>
@@ -630,7 +635,7 @@ export function Goals({
   )
 }
 
-export function RecordPanel({ rows, title, ...props }: Interactive & { rows: Entry[]; title: string }) {
+export function RecordPanel({ rows, title, ...props }: Interactive & RecordOptions & { title: string }) {
   const [all, toggle] = useState(false)
   const span = range(props.date, props.period)
   const visible = rows

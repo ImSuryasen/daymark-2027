@@ -12,6 +12,8 @@
     "@azure/msal-browser": "^4.27.0",
     "@fontsource-variable/manrope": "^5.2.5",
     "@supabase/supabase-js": "^2.95.0",
+    "docx": "^9.24.0",
+    "exceljs": "^4.4.0",
     "lucide-react": "^0.577.0",
     "papaparse": "^5.5.3",
     "quill": "^2.0.3",

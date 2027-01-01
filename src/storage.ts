@@ -41,10 +41,12 @@ export const explain = (e: unknown) =>
     : e instanceof Error
       ? e.message
       : String(e)
-export function download(name: string, text: string) {
+export function download(name: string, content: string | Blob) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(
-    new Blob([text], { type: name.endsWith('.csv') ? 'text/csv' : 'application/json' }),
+    typeof content === 'string'
+      ? new Blob([content], { type: name.endsWith('.csv') ? 'text/csv' : 'application/json' })
+      : content,
   )
   a.download = name
   a.click()

@@ -1,6 +1,178 @@
 .space {
   --orange: #bc6235;
 }
+.space .daily-logs {
+  padding: 0;
+  overflow: hidden;
+}
+.report-downloads {
+  background: #f2f7f5;
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 12px;
+}
+.report-downloads,
+.report-downloads label {
+  font-size: 12px;
+}
+.report-downloads select {
+  width: auto;
+  padding: 7px;
+}
+.daily-logs > .row {
+  padding: 14px 18px;
+}
+.daily-logs label,
+.log-nav {
+  gap: 6px;
+  font-size: 12px;
+}
+.log-nav {
+  border-radius: 10px;
+  background: #f1f6f4;
+}
+.log-nav button {
+  padding: 9px;
+}
+.log-scroll {
+  position: relative;
+  overflow: auto;
+  max-height: 72dvh;
+  scroll-padding: 60px 0 0 108px;
+}
+.log-scroll table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  white-space: normal;
+}
+.log-scroll table:not(.single) {
+  min-width: 1010px;
+}
+.log-scroll tr > * {
+  padding: 8px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  text-align: center;
+  color: inherit;
+}
+.log-scroll th {
+  position: sticky;
+  z-index: 1;
+}
+.log-scroll tr > th:first-child {
+  left: 0;
+  width: 108px;
+  background: #f6f9f8;
+  border-left: 0;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.log-scroll thead th {
+  top: 0;
+  background: #eaf4ef;
+}
+.log-scroll thead th:first-child {
+  z-index: 2;
+}
+.log-scroll th[aria-current] {
+  background: #115648;
+  color: white;
+}
+.log-scroll th b {
+  display: block;
+  font-size: 14px;
+  margin-top: 2px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.log-scroll th svg {
+  margin: 0 auto 4px;
+  color: var(--green);
+}
+.log-scroll tr:nth-child(3) th svg {
+  color: var(--orange);
+}
+.log-scroll tr:nth-child(4) th svg {
+  color: #7561b3;
+}
+.log-days > * {
+  vertical-align: top;
+  height: 108px;
+}
+.log-days th svg {
+  margin-top: 10px;
+}
+.log-add,
+.log-finished,
+.reflect {
+  border-radius: 8px;
+  width: 100%;
+  min-height: 34px;
+  font-size: 11px;
+  gap: 4px;
+  justify-content: center;
+}
+.log-add {
+  background: #eef8f4;
+  border: 1px dashed #b1daca;
+}
+.log-finished {
+  margin-top: 7px;
+  color: var(--green);
+}
+.log-item {
+  display: flex;
+  align-items: flex-start;
+  text-align: left;
+  gap: 5px;
+  border-top: 3px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 7%, white);
+  margin-top: 8px;
+  padding: 8px 5px;
+  border-radius: 7px;
+}
+.log-title {
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.log-title small {
+  font-size: 10px;
+  margin-top: 3px;
+  font-weight: 500;
+}
+.reflect {
+  min-height: 48px;
+  color: #506965;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.reflect:hover,
+.reflect.logged,
+.log-finished:hover {
+  color: var(--green);
+  background: #e3f5ec;
+}
+@media (max-width: 720px) {
+  .daily-logs > .row {
+    padding: 12px;
+  }
+  .log-nav {
+    order: 1;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .log-scroll table:not(.single) {
+    min-width: 1200px;
+  }
+  .log-scroll .check {
+    width: 25px;
+    height: 25px;
+  }
+}
 .space .sections button {
   flex: 1 1 auto;
   min-width: 0;

@@ -28,6 +28,8 @@ import {
 } from './dashboard'
 import { AreaView } from './area-view'
 import { Finance } from './finance'
+import { DailyLogs, type LogActions } from './daily-logs'
+import { ReportDownloads } from './report-downloads'
 import {
   areas,
   agenda,
@@ -60,7 +62,7 @@ const plannerSections = [
   ['Reviews', NotebookPen] as const,
   ...homeSections.slice(4),
 ]
-export function Planner(props: Props) {
+export function Planner(props: Props & LogActions) {
   const { date, period, data, add } = props
   const [filter, set] = useState<Area | 'All'>('All')
   const [view, setView] = useState('Summary')
@@ -76,6 +78,9 @@ export function Planner(props: Props) {
     setView('Records')
   }
   const rows = data.rows.filter((r) => filter === 'All' || r.area === filter)
+  const records = recordGroup
+    ? rows.filter((r) => r.kind === recordGroup || (recordGroup === 'Study' && r.kind === 'Revision'))
+    : rows
   const { current, goals, expense } = stats(rows, date, period)
   const { current: tasks, done } = agenda(rows, date, period)
   const reflections = current.filter((r) => ['Plan', 'Review'].includes(r.kind) && r.period === period)
@@ -177,6 +182,7 @@ export function Planner(props: Props) {
       </div>
       {view === 'Summary' && (
         <>
+          <DailyLogs {...props} rows={rows} area={area} />
           <div className="widgets panel-pair">
             <Focus {...props} rows={rows} view={() => select('Agenda')} />
             {habits}
@@ -265,13 +271,17 @@ export function Planner(props: Props) {
             key={`${filter}-${recordGroup}`}
             {...props}
             title={recordGroup ?? 'Records'}
-            rows={
-              recordGroup
-                ? rows.filter(
-                    (r) => r.kind === recordGroup || (recordGroup === 'Study' && r.kind === 'Revision'),
-                  )
-                : rows
-            }
+            rows={records}
+            reports={(matches, filtered) => (
+              <ReportDownloads
+                data={data}
+                date={date}
+                period={period}
+                area={filter}
+                rows={records.filter(matches)}
+                filtered={filtered || !!recordGroup}
+              />
+            )}
           />
         </>
       )}

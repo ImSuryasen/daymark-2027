@@ -151,6 +151,17 @@ export const noteFormat = z.array(
   }),
 )
 export type Notes = { notes: string; noteFormat?: z.infer<typeof noteFormat> | undefined }
+export const reflectionKinds = ['Achievement', 'Failure', 'Learning'] as const
+export type Reflection = { date: string; kind: (typeof reflectionKinds)[number] }
+const fitsNote = ({ notes, noteFormat }: Notes) =>
+  !noteFormat || noteFormat.reduce((n, op) => n + op.retain, 0) <= notes.length + 1
+const formatError = 'Formatting extends beyond the note text.'
+const reflectionNote = z
+  .object({
+    notes: z.string().max(noteLimit).regex(/\S/, 'Enter a reflection.'),
+    noteFormat: noteFormat.optional(),
+  })
+  .refine(fitsNote, formatError)
 
 export function reviewNotes(summary: string): Notes {
   const prompts = ['What worked?', 'What got in the way?', 'Next priority:']
@@ -221,8 +232,7 @@ const entrySchema = z
   })
   .superRefine((r, ctx) => {
     const error = (message: string) => ctx.addIssue({ code: 'custom', message })
-    if (r.noteFormat && r.noteFormat.reduce((n, op) => n + op.retain, 0) > r.notes.length + 1)
-      error('Formatting extends beyond the note text.')
+    if (!fitsNote(r)) error(formatError)
     // Older records and the planner's dedicated Plan/Review actions support every area.
     if (!planning.some((k) => k === r.kind) && !kinds[r.area].some((k) => k === r.kind))
       error(`Invalid ${r.area} entry: ${r.kind}`)
@@ -275,6 +285,9 @@ export const schema = z
   .object({
     version: z.literal(1),
     rows: z.array(entrySchema),
+    reflections: z
+      .record(z.iso.date(), z.partialRecord(z.enum(reflectionKinds), reflectionNote))
+      .default({}),
     chats: z.array(message).default([]),
     layout: z.array(z.enum(widgets)).default([...widgets]),
     customLayout: z.boolean().optional(),
@@ -363,6 +376,26 @@ export const ratio = (a: number, b: number) =>
 export const studyHours = (rows: Entry[]) => total(rows, 'Study') + total(rows, 'Revision')
 export const scheduled = (r: Entry, d: string) =>
   r.kind === 'Habit' && d >= r.date && (!r.end || d <= r.end) && r.days.includes(day(d))
+
+export function toggleHabit(r: Entry, date: string) {
+  return {
+    ...r,
+    checks: r.checks.includes(date) ? r.checks.filter((d) => d !== date) : [...r.checks, date],
+  }
+}
+
+export function dailyLogs(rows: Entry[], date: string) {
+  const active: Entry[] = []
+  const completed: Entry[] = []
+  for (const r of rows) {
+    const occurrence = !r.archived && scheduled(r, date)
+    if (r.date !== date && !occurrence) continue
+    const done = occurrence ? r.checks.includes(date) : r.done
+    if (done) completed.push(r)
+    else active.push(r)
+  }
+  return { active, completed }
+}
 
 export const agendaDate = (r: Entry) => r.dueDate ?? r.date
 export function agenda(rows: Entry[], date: string, period: Period, now = today()) {

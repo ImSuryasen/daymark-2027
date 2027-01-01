@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   agenda,
   areas,
+  dailyLogs,
   habitProgress,
   empty,
   entry,
@@ -16,10 +17,111 @@ import {
   scheduled,
   stats,
   studyHours,
+  toggleHabit,
 } from './model.ts'
+import { reportSheets } from './reports.ts'
 import { financeCSV, readFinance } from './storage.ts'
 
 const base = { area: 'Finance', date: '2027-01-01', title: 'Example' } as const
+test('daily logs keep tasks on the entry date and complete only the scheduled habit occurrence', () => {
+  const task = entry({ ...base, kind: 'Task', done: true, dueDate: '2027-01-02' })
+  const expense = entry({ ...base, kind: 'Expense', amount: 50 })
+  const habit = entry({ ...base, area: 'Health', kind: 'Habit', date: '2026-12-01', days: [5, 6] })
+  const checked = toggleHabit(habit, base.date)
+  const rows = [task, expense, checked]
+  assert.deepEqual(dailyLogs(rows, base.date), { active: [expense], completed: [task, checked] })
+  assert.deepEqual(dailyLogs(rows, task.dueDate!), { active: [checked], completed: [] })
+  assert.deepEqual(toggleHabit(checked, base.date), habit)
+  assert.deepEqual(dailyLogs(rows, '2027-01-03'), { active: [], completed: [] })
+})
+test('daily notes survive backup by day and category without creating regular entries', () => {
+  const legacy = schema.parse({ version: 1, rows: [] })
+  assert.deepEqual(legacy.reflections, {})
+  const reflections = {
+    [base.date]: {
+      Achievement: { notes: 'One', noteFormat: [{ retain: 3, attributes: { bold: true } }] },
+      Failure: { notes: 'Two' },
+      Learning: { notes: 'Three' },
+    },
+    '2027-01-02': { Learning: { notes: 'Four' } },
+  }
+  const restored = schema.parse(JSON.parse(JSON.stringify({ ...legacy, reflections })))
+  assert.deepEqual(restored.reflections, reflections)
+  assert.deepEqual(restored.rows, [])
+  assert.throws(() => schema.parse({ ...legacy, reflections: { '2027-02-29': reflections[base.date] } }))
+  assert.throws(
+    () =>
+      schema.parse({
+        ...legacy,
+        reflections: {
+          [base.date]: { Learning: { notes: 'x', noteFormat: [{ retain: 3 }] } },
+        },
+      }),
+    /beyond/,
+  )
+})
+test('period reports include only matching records, checks and private notes within inclusive boundaries', () => {
+  const bank = entry({ ...base, kind: 'Account', date: '2026-07-01', title: 'Bank' })
+  const spend = entry({
+    ...base,
+    kind: 'Expense',
+    accountId: bank.id,
+    amount: 20,
+    remote: 'internal-id',
+  })
+  const task = entry({
+    ...base,
+    area: 'Academic',
+    kind: 'Task',
+    date: '2026-12-28',
+    dueDate: '2027-01-04',
+  })
+  const habit = entry({
+    ...base,
+    area: 'Health',
+    kind: 'Habit',
+    date: '2026-12-01',
+    days: [0],
+    checks: ['2026-12-27', '2027-01-03', '2027-01-10'],
+  })
+  const later = entry({ ...base, kind: 'Task', date: '2027-12-31' })
+  const rows = [bank, spend, task, habit, later]
+  const data = {
+    ...empty(),
+    rows,
+    reflections: {
+      '2027-01-03': { Learning: { notes: 'End of week' } },
+      '2027-01-04': { Failure: { notes: 'Next week' } },
+    },
+  }
+  const scope = { data, rows, date: base.date, area: 'All', period: 'Week' } as const
+  const week = reportSheets(scope, true)
+  assert.deepEqual(
+    week.map((s) => s.name),
+    ['Finance', 'Academic', 'Habit checks', 'Daily reflections'],
+  )
+  assert.equal(week[0]?.rows[0]?.['Account / card'], 'Bank')
+  assert.equal(JSON.stringify(week).includes('internal-id'), false)
+  assert.equal(week[1]?.rows[0]?.['Due date'], task.dueDate)
+  assert.deepEqual(
+    week[2]?.rows.map((r) => r.Date),
+    ['2027-01-03'],
+  )
+  assert.deepEqual(
+    week[3]?.rows.map((r) => r.Learning),
+    ['End of week'],
+  )
+  assert.deepEqual(
+    reportSheets({ ...scope, period: 'Month' }, false).map((s) => s.name),
+    ['Finance', 'Habit checks'],
+  )
+  const year = reportSheets({ ...scope, period: 'Year', area: 'Finance' }, false)
+  assert.deepEqual(
+    year[0]?.rows.map((r) => r.Date),
+    [base.date, later.date],
+  )
+  assert.deepEqual(reportSheets({ ...scope, rows: [later] }, false), [])
+})
 test('review headings survive backups and finance CSV without adding markup to plain notes', () => {
   const review = entry({
     ...base,
