@@ -2,6 +2,7 @@ import { Suspense, useEffect, useId, useRef, useState, type ComponentProps, type
 import { createRoot } from 'react-dom/client'
 import {
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   CalendarDays,
   CalendarRange,
@@ -12,11 +13,14 @@ import {
   Eye,
   EyeOff,
   LayoutDashboard,
+  LockKeyhole,
   LogOut,
+  Mail,
   MailCheck,
   Menu,
   Plus,
   Settings2,
+  ShieldCheck,
   SlidersHorizontal,
   Upload,
   X,
@@ -191,7 +195,8 @@ function PasswordField({ label, ...input }: { label: string } & ComponentProps<'
         {label}
         {input.minLength && ` (${input.minLength}+ characters)`}
       </label>
-      <div>
+      <div className="auth-input">
+        <LockKeyhole size={17} />
         <input
           {...input}
           id={id}
@@ -261,10 +266,9 @@ function AccountAccess() {
   }
 
   return (
-    <main className="auth">
-      {logo}
+    <main className="auth-scene">
       <form
-        className="card stack"
+        className="auth-card stack"
         onSubmit={async (e) => {
           e.preventDefault()
           if (!db || pending || coolingDown) return
@@ -300,6 +304,7 @@ function AccountAccess() {
           }
         }}
       >
+        {logo}
         {verifying ? (
           <div className="verification" role="status">
             <MailCheck size={30} />
@@ -314,6 +319,7 @@ function AccountAccess() {
           </div>
         ) : (
           <>
+            <h2>{resend ? 'Request a new link' : signup ? 'Create your planner' : 'Welcome back'}</h2>
             <div className="segmented" role="group" aria-label="Account access">
               <button
                 type="button"
@@ -332,20 +338,21 @@ function AccountAccess() {
                 Sign up
               </button>
             </div>
-            <h2>
-              {resend ? 'Request a new link' : signup ? 'Create your planner' : 'Open your planner'}
-            </h2>
             {resend && <small>Use your signup email. Already verified? Sign in instead.</small>}
             <label>
               Email
-              <input
-                required
-                disabled={pending}
-                autoComplete="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
+              <span className="auth-input">
+                <Mail size={17} />
+                <input
+                  required
+                  disabled={pending}
+                  autoComplete="email"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </span>
             </label>
             {!resend && (
               <PasswordField
@@ -390,20 +397,33 @@ function AccountAccess() {
                 : signup
                   ? 'Create account'
                   : 'Sign in'}
+          {!pending && !coolingDown && !resend && <ArrowRight size={17} />}
         </button>
-        {verifying && (
-          <button className="link" type="button" disabled={pending} onClick={() => switchMode('signin')}>
-            Back to sign in
-          </button>
-        )}
-        {mode === 'signin' && (
-          <button className="link" type="button" disabled={pending} onClick={() => switchMode('resend')}>
-            Resend verification email
-          </button>
-        )}
-        <a className="link" href="./privacy.html">
-          Privacy policy
-        </a>
+        <div className="auth-links">
+          {verifying && (
+            <button
+              className="link"
+              type="button"
+              disabled={pending}
+              onClick={() => switchMode('signin')}
+            >
+              Back to sign in
+            </button>
+          )}
+          {mode === 'signin' && (
+            <button
+              className="link"
+              type="button"
+              disabled={pending}
+              onClick={() => switchMode('resend')}
+            >
+              Resend verification email
+            </button>
+          )}
+          <a className="link" href="./privacy.html">
+            <ShieldCheck size={15} /> Privacy policy
+          </a>
+        </div>
       </form>
     </main>
   )
