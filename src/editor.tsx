@@ -309,11 +309,13 @@ export function Editor({
             ? 'Current progress'
             : kind === 'Review'
               ? 'Rating (1–5)'
-              : isBillReminder(kind)
-                ? 'Expected amount (₹)'
-                : financial
-                  ? amountLabel(kind)
-                  : `Value (${unit})`}
+              : r.area === 'Personal' && unit === 'min'
+                ? 'Time spent (min)'
+                : isBillReminder(kind)
+                  ? 'Expected amount (₹)'
+                  : financial
+                    ? amountLabel(kind)
+                    : `Value (${unit})`}
           <input
             type="number"
             step={financial ? '0.01' : 'any'}

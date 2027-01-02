@@ -553,6 +553,9 @@ progress::-moz-progress-bar {
 .Academic {
   --tone: #8972cf;
 }
+.Personal {
+  --tone: #168da5;
+}
 .badge {
   flex-shrink: 0;
   width: 35px;
@@ -1071,6 +1074,31 @@ dialog::backdrop {
   }
   .card {
     padding: 26px;
+  }
+}
+@media (max-height: 800px) {
+  aside nav small {
+    margin-block: 20px 8px;
+  }
+  aside nav button,
+  .bottom > button {
+    margin-block: 2px;
+    padding-block: 10px;
+  }
+  .bottom {
+    padding-top: 12px;
+  }
+}
+@media (min-width: 951px) and (max-width: 1250px) {
+  aside .brand {
+    padding-left: 4px;
+    font-size: 20px;
+    gap: 6px;
+  }
+  aside nav button,
+  .bottom > button {
+    padding-inline: 8px;
+    gap: 8px;
   }
 }
 @media (max-width: 1250px) {

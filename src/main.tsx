@@ -75,6 +75,7 @@ const defaults: Record<Page, Period> = {
   Health: 'Day',
   Professional: 'Month',
   Academic: 'Month',
+  Personal: 'Week',
   Finance: 'Month',
   Settings: 'Week',
 }

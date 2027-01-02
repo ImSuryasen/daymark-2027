@@ -338,7 +338,7 @@
 }
 .area-strip {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--gap);
 }
 .area-strip .card {
@@ -525,6 +525,9 @@
   .space .panel-pair {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .area-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .area-strip .card {
     padding: 12px;
   }
@@ -536,15 +539,6 @@
 @media (max-width: 850px) {
   .space .panel-pair {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .area-strip {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .area-strip .card {
-    grid-column: span 2;
-  }
-  .area-strip .card:nth-child(n + 4) {
-    grid-column: span 3;
   }
   .space .sections button {
     flex: 1 0 28%;
@@ -559,13 +553,6 @@
   }
   .area-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .area-strip .card,
-  .area-strip .card:nth-child(n + 4) {
-    grid-column: auto;
-  }
-  .area-strip .card:last-child {
-    grid-column: 1/-1;
   }
   .space .wealth {
     min-height: 194px;

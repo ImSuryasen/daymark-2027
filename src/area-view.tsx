@@ -12,6 +12,7 @@ import {
   GraduationCap,
   Handshake,
   HeartPulse,
+  House,
   LayoutGrid,
   Lightbulb,
   ListFilter,
@@ -19,7 +20,9 @@ import {
   Moon,
   NotebookPen,
   Plus,
+  Plane,
   Rocket,
+  Sun,
   Target,
   Trophy,
   Users,
@@ -41,7 +44,11 @@ import {
 } from './dashboard'
 import {
   agenda,
+  freeTimeKinds,
+  freeTimeMinutes,
+  homeTasks,
   kindLabels,
+  peopleEvents,
   pretty,
   ratio,
   rupees,
@@ -54,7 +61,7 @@ import {
 } from './model'
 
 type Channel = Exclude<Area, 'Finance'>
-type Group = { name: string; icon: LucideIcon; kinds: Kind[] }
+type Group = { name: string; icon: LucideIcon; kinds: readonly Kind[] }
 const groups: Record<Channel, Group[]> = {
   Business: [
     {
@@ -88,12 +95,18 @@ const groups: Record<Channel, Group[]> = {
     { name: 'Deadlines', icon: CalendarDays, kinds: ['Assignment', 'Exam', 'Quiz', 'Project'] },
     { name: 'Grades', icon: GraduationCap, kinds: ['Grade'] },
   ],
+  Personal: [
+    { name: 'Home', icon: House, kinds: homeTasks },
+    { name: 'People', icon: Users, kinds: peopleEvents },
+    { name: 'Free time', icon: Sun, kinds: [...freeTimeKinds, 'Trip'] },
+  ],
 }
 const shortcuts: Record<Channel, Kind[]> = {
   Business: ['Lead', 'Interview', 'Pilot', 'Customer'],
   Health: ['Meal', 'Water', 'Workout', 'Weight', 'Sleep'],
   Professional: ['Practice', 'Application', 'Job interview', 'Publication'],
   Academic: ['Study', 'Revision', 'Assignment', 'Exam'],
+  Personal: ['Errand', 'Chore', 'Catch-up', 'Hobby', 'Reading'],
 }
 const number = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 })
 const activityColors = ['#a6f3c4', '#a5c9ff', '#ffc981']
@@ -211,6 +224,11 @@ export function AreaView(props: Props) {
       `${number(studyHours(current))} h`,
       `${value('Study', ' h')} study · ${value('Revision', ' h')} revision`,
     ],
+    Personal: [
+      'Free time logged',
+      `${number(freeTimeMinutes(current))} min`,
+      freeTimeKinds.map((kind) => `${kind} ${value(kind, ' min')}`).join(' · '),
+    ],
   }
   const [label, main, detail] = headline[area]
   const tiles: Record<Channel, Tile[]> = {
@@ -237,6 +255,12 @@ export function AreaView(props: Props) {
       ['Assignments', count('Assignment'), NotebookPen, jump('Assignment')],
       ['Exams', count('Exam'), CalendarDays, jump('Exam')],
       ['Avg. grade', avg('Grade', '%'), GraduationCap, jump('Grade')],
+    ],
+    Personal: [
+      ['Errands', count('Errand'), ClipboardList, jump('Errand')],
+      ['Chores', count('Chore'), House, jump('Chore')],
+      ['Catch-ups', count('Catch-up'), Users, jump('Catch-up')],
+      ['Trips', count('Trip'), Plane, jump('Trip')],
     ],
   }
   const sections = groups[area]
@@ -292,6 +316,12 @@ export function AreaView(props: Props) {
           ['Publications', count('Publication')],
           ['Achievements', count('Achievement')],
         ]}
+      />
+    ) : area === 'Personal' ? (
+      <BarList
+        title="Free time breakdown"
+        values={freeTimeKinds.map((kind) => [kind, amount(kind)])}
+        unit=" min"
       />
     ) : (
       <BarList
@@ -437,7 +467,10 @@ export function AreaView(props: Props) {
               money
             />
           )}
-          {['Customers', 'Study', 'Skills'].includes(view) && chart}
+          {view === 'Goals' && area === 'Personal' && (
+            <Habits {...props} data={{ ...props.data, rows: scoped }} habitArea={area} />
+          )}
+          {['Customers', 'Study', 'Skills', 'Free time'].includes(view) && chart}
           <Card
             title={view === 'Goals' ? 'Goals & plans' : view}
             action={

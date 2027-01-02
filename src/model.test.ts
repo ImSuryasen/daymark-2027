@@ -7,6 +7,7 @@ import {
   habitProgress,
   empty,
   entry,
+  freeTimeMinutes,
   options,
   overviewLayout,
   periodName,
@@ -233,6 +234,51 @@ test('academic revision contributes to study time, quizzes to deadlines and grad
     ['Quiz'],
   )
   assert.throws(() => entry({ ...academic, kind: 'Grade', amount: 101 }), /grade/)
+})
+test('personal reminders appear in agenda without counting as spending or free time', () => {
+  const personal = { ...base, area: 'Personal' } as const
+  const rows = [
+    entry({ ...personal, kind: 'Shopping list', dueDate: '2027-01-02' }),
+    entry({ ...personal, kind: 'Birthday', time: '09:00' }),
+    entry({ ...personal, kind: 'Reading', amount: 25 }),
+    entry({ ...personal, kind: 'Self-care', amount: 10 }),
+    entry({ ...personal, kind: 'Hobby', amount: 40 }),
+    entry({ ...base, area: 'Professional', kind: 'Practice', amount: 30 }),
+  ]
+  assert.deepEqual(
+    agenda(rows, base.date, 'Week').current.map((r) => r.kind),
+    ['Birthday', 'Shopping list'],
+  )
+  assert.equal(freeTimeMinutes(rows), 75)
+  assert.equal(stats(rows, base.date, 'Week').expense, 0)
+  assert.throws(() => entry({ ...personal, kind: 'Expense' }), /Invalid Personal entry/)
+  assert.throws(() => entry({ ...base, area: 'Academic', kind: 'Reading' }), /Invalid Academic entry/)
+})
+test('personal records and habits survive backup and export separately from other areas', () => {
+  const personal = { ...base, area: 'Personal' } as const
+  const rows = [
+    entry({ ...personal, kind: 'Hobby', amount: 20 }),
+    entry({ ...personal, kind: 'Habit', days: [5], checks: [base.date] }),
+    entry({ ...base, area: 'Health', kind: 'Habit', days: [5], checks: [base.date] }),
+  ]
+  const data = schema.parse(JSON.parse(JSON.stringify({ ...empty(), rows })))
+  const sheets = reportSheets(
+    { data, rows: data.rows, area: 'Personal', date: base.date, period: 'Week' },
+    false,
+  )
+  assert.deepEqual(
+    sheets.map((sheet) => sheet.name),
+    ['Personal', 'Habit checks'],
+  )
+  assert.deepEqual(
+    sheets[0]?.rows.map((r) => r.Type),
+    ['Hobby', 'Habit'],
+  )
+  assert.equal(sheets[0]?.rows[0]?.Unit, 'min')
+  assert.deepEqual(
+    sheets[1]?.rows.map((r) => r.Area),
+    ['Personal'],
+  )
 })
 test('every area and entry type supports calendar opt-in with a required start time', () => {
   for (const area of areas) {

@@ -5,6 +5,7 @@ import {
   HeartPulse,
   BriefcaseBusiness,
   GraduationCap,
+  UserRound,
   ArrowUpRight,
   Check,
   ChevronRight,
@@ -24,10 +25,12 @@ import {
   agenda,
   agendaDate,
   areas,
+  freeTimeMinutes,
   habitProgress,
   inRange,
   isBillReminder,
   kindLabels,
+  options,
   overviewLayout,
   goalProgress,
   pretty,
@@ -57,6 +60,7 @@ export const icons = {
   Health: HeartPulse,
   Professional: BriefcaseBusiness,
   Academic: GraduationCap,
+  Personal: UserRound,
 }
 export const labels = {
   Finance: 'Finance & investing',
@@ -64,6 +68,7 @@ export const labels = {
   Health: 'Health & fitness',
   Professional: 'Professional',
   Academic: 'Academic',
+  Personal: 'Personal',
 }
 export function Badge({ area }: { area: Area }) {
   const Icon = icons[area]
@@ -280,8 +285,8 @@ export function Habits({
   edit,
   add,
   busy,
-  canAdd = true,
-}: Interactive & { canAdd?: boolean }) {
+  habitArea = 'Health',
+}: Interactive & { habitArea?: Area }) {
   const week = range(date, 'Week')
   const dates = Array.from({ length: 7 }, (_, i) => shift(week.start, i))
   const habits = data.rows.filter((r) => !r.archived && dates.some((d) => scheduled(r, d)))
@@ -290,11 +295,11 @@ export function Habits({
     <Card
       title="Weekly habits"
       action={
-        canAdd && (
+        options(habitArea).includes('Habit') && (
           <button
             disabled={busy}
             className="link"
-            onClick={() => add({ area: 'Health', kind: 'Habit', date, title: '' })}
+            onClick={() => add({ area: habitArea, kind: 'Habit', date, title: '' })}
           >
             <Plus size={15} /> Habit
           </button>
@@ -679,6 +684,7 @@ export function Dashboard(props: Interactive) {
     Health: [`${total(current, 'Workout')} min`, 'Activity'],
     Professional: [`${total(current, 'Practice')} min`, 'Practice'],
     Academic: [`${studyHours(current)} h`, 'Study'],
+    Personal: [`${freeTimeMinutes(current)} min`, 'Free time'],
   }
   const panels: Record<Data['layout'][number], ReactNode> = {
     Priorities: focus,

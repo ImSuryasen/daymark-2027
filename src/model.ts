@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { money, validateLinks } from './ledger'
 
-export const areas = ['Finance', 'Business', 'Health', 'Professional', 'Academic'] as const
+export const areas = ['Finance', 'Business', 'Health', 'Professional', 'Academic', 'Personal'] as const
 export type Area = (typeof areas)[number]
 export const periods = ['Day', 'Week', 'Month', 'Year'] as const
 export type Period = (typeof periods)[number]
@@ -12,7 +12,11 @@ export const planningKinds = {
   Health: ['Habit', 'Goal', 'Task'],
   Professional: ['Task', 'Goal', 'Note'],
   Academic: ['Task', 'Goal', 'Plan'],
+  Personal: ['Task', 'Goal', 'Habit', 'Plan', 'Review', 'Note'],
 } as const satisfies Record<Area, readonly (typeof planning)[number][]>
+export const homeTasks = ['Errand', 'Chore', 'Shopping list', 'Home maintenance'] as const
+export const peopleEvents = ['Family time', 'Catch-up', 'Birthday', 'Anniversary'] as const
+export const freeTimeKinds = ['Hobby', 'Reading', 'Self-care'] as const
 export const kinds = {
   Finance: [
     'Expense',
@@ -57,6 +61,7 @@ export const kinds = {
     'Achievement',
   ],
   Academic: ['Study', 'Course', 'Lecture', 'Revision', 'Assignment', 'Quiz', 'Exam', 'Grade', 'Project'],
+  Personal: [...homeTasks, ...peopleEvents, ...freeTimeKinds, 'Trip'],
 } as const
 const kind = z.enum([
   ...planning,
@@ -65,6 +70,7 @@ const kind = z.enum([
   ...kinds.Health,
   ...kinds.Professional,
   ...kinds.Academic,
+  ...kinds.Personal,
 ])
 export type Kind = z.infer<typeof kind>
 export const options = (area: Area): readonly Kind[] => [...kinds[area], ...planningKinds[area]]
@@ -83,11 +89,19 @@ export const kindLabels: Partial<Record<Kind, string>> = {
 }
 export const isBillReminder = (k: Kind) => k === 'Bill' || k === 'Subscription'
 export const isScheduledEvent = (k: Kind) =>
-  ['Product launch', 'Appointment', 'Job interview', 'Meeting', 'Lecture'].includes(k)
+  [
+    'Product launch',
+    'Appointment',
+    'Job interview',
+    'Meeting',
+    'Lecture',
+    ...peopleEvents,
+    'Trip',
+  ].includes(k)
 export const actionable = (r: { kind: Kind }) =>
   isScheduledEvent(r.kind) ||
   isBillReminder(r.kind) ||
-  ['Task', 'Assignment', 'Exam', 'Quiz', 'Milestone'].includes(r.kind)
+  ['Task', 'Assignment', 'Exam', 'Quiz', 'Milestone', ...homeTasks].includes(r.kind)
 export const stages = [
   'Discovery',
   'Validation',
@@ -127,6 +141,9 @@ export const units: Partial<Record<Kind, string>> = {
   Revision: 'hours',
   Grade: '%',
   Practice: 'min',
+  Hobby: 'min',
+  Reading: 'min',
+  'Self-care': 'min',
   Metric: 'units',
   Goal: 'progress',
   Review: '/ 5',
@@ -374,6 +391,8 @@ export const total = (rows: Entry[], kind: Kind) =>
 export const ratio = (a: number, b: number) =>
   b ? Math.min(100, Math.max(0, Math.round((a / b) * 100))) : 0
 export const studyHours = (rows: Entry[]) => total(rows, 'Study') + total(rows, 'Revision')
+export const freeTimeMinutes = (rows: Entry[]) =>
+  freeTimeKinds.reduce((minutes, kind) => minutes + total(rows, kind), 0)
 export const scheduled = (r: Entry, d: string) =>
   r.kind === 'Habit' && d >= r.date && (!r.end || d <= r.end) && r.days.includes(day(d))
 

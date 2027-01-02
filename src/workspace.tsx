@@ -118,7 +118,7 @@ export function Planner(props: Props & LogActions) {
     </Card>
   )
   const habits = (
-    <Habits {...props} data={{ ...data, rows }} canAdd={filter === 'All' || filter === 'Health'} />
+    <Habits {...props} data={{ ...data, rows }} habitArea={filter === 'All' ? 'Health' : filter} />
   )
   const progress = (
     <Card title="Tasks by area" action={<span className="tag">{period}</span>}>
