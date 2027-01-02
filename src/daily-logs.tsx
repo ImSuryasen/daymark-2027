@@ -75,7 +75,7 @@ function DayEntries({ rows, area, date, add, edit, change, busy, show }: LogProp
       >
         <Plus size={14} /> Add entry
       </button>
-      {active.map((r) => item(r, false))}
+      {!show && active.map((r) => item(r, false))}
       {completed.length > 0 && (
         <>
           <button
